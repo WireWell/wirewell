@@ -17,7 +17,7 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(prog="ww", description="WireWell prototype checker")
+    parser = argparse.ArgumentParser(prog="ww", description="WireWell: check, test and run .ww projects")
     sub = parser.add_subparsers(dest="command", required=True)
     for name, help_text in (("check", "check a project against the WireWell rules"),
                             ("context", "print the project map for an AI")):
@@ -27,6 +27,9 @@ def main(argv: list[str] | None = None) -> int:
             cmd.add_argument("--json", action="store_true", help="machine-readable findings")
     show = sub.add_parser("python", help="print the Python-syntax WireWell a readable sheet compiles to")
     show.add_argument("sheet", type=Path)
+    start = sub.add_parser("init", help="start a new project that already passes inspection")
+    start.add_argument("folder", type=Path)
+    start.add_argument("--name", help="the project name (default: from the folder)")
     test = sub.add_parser("test", help="run the project's checks")
     test.add_argument("project", nargs="?", default=".", type=Path)
     run = sub.add_parser("run", help="run one action, after the project passes inspection")
@@ -41,6 +44,14 @@ def main(argv: list[str] | None = None) -> int:
     screen.add_argument("--tap", type=int, help="press this numbered button, then draw the page again")
     args = parser.parse_args(argv)
 
+    if args.command == "init":
+        from wirewell.init import create
+        try:
+            print(create(args.folder, args.name), end="")
+        except FileExistsError as err:
+            print(f"✗ {err}", file=sys.stderr)
+            return 2
+        return 0
     if args.command in ("test", "run", "show"):
         from wirewell.runtime.cli import main as run_main
         return run_main(args)
