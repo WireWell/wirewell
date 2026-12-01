@@ -1,5 +1,7 @@
 """Talk to the office server. The only module that knows its URLs."""
 
+from domain.photos import StoredPhoto
+
 
 @uses(Net)
 @errors(TimedOut, Offline, Rejected)

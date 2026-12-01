@@ -1,5 +1,7 @@
 """Photos kept on the device until the office confirms it has them."""
 
+from domain.photos import StoredPhoto
+
 
 @uses(Disk)
 def unsent(survey_id: int, batch: int) -> list[StoredPhoto]:
