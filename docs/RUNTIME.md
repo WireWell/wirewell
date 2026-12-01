@@ -4,17 +4,31 @@
 
 ```
 ww test                         run the project's checks against stand-ins
+ww report                       one plain page for the owner (add --out report.md to save it)
 ww run send_photos 7            run one action
 ww show Summary 7               draw one page as text
 ww show Summary 7 --state empty     ...in any of its four states
 ww show Summary 7 --tap 1       press button [1], then draw the page again
 ```
 
-Each command takes `--project <folder>` (`ww test` takes the folder directly); the default is the current folder.
+Each command takes `--project <folder>` (`ww test` and `ww report` take the folder directly); the default is the current folder.
 
 ## Nothing runs with a known problem
 
 `ww run` and `ww show` first run `ww check`. If there are any findings, nothing runs. Then they look for `ask the owner "..."` questions; if any are open, nothing runs until the owner answers them in the code. `ww test` runs checks either way, so you can see which checks fail while fixing.
+
+## The owner's report
+
+`ww report` writes one page in Markdown for the person who owns the project, so they can say yes to a change without reading code:
+
+- **Ready or not ready, and why:** it's ready only when the project passes inspection, every check passes and no `ask the owner` question is open.
+- **Inspection:** any problems, with their line.
+- **Checks:** each one, passed or failed. They aren't run while inspection finds problems.
+- **What it may do:** every breaker and the owner's reason for each one that's ON.
+- **What reaches the outside world:** each action and connector that uses the internet, storage, money or messages, and which ones need a person's approval first.
+- **Questions for the owner:** each `ask the owner` still open.
+
+It exits with 0 when ready and 1 when not. Paste it into a pull request so the change carries its own evidence.
 
 ## What each line does when it runs
 

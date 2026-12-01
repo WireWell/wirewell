@@ -640,3 +640,40 @@ def test_a_second_run_waits_for_the_first(tmp_path):
         assert other.poll() is None  # still waiting
     out, err = other.communicate(timeout=20)
     assert "got it" in out and "Waiting" in err
+
+
+# ---------------------------------------------------------------- ww report
+
+def test_the_report_says_ready_and_lists_what_reaches_outside(tmp_path):
+    from wirewell.report import build
+    page = build(example(tmp_path))
+    assert page.ready
+    assert page.text.startswith("# WireWell report: photo-sender-example")
+    assert "2 of 2 checks passed." in page.text
+    assert "move money: OFF" in page.text
+    assert "`upload` in `connectors/office_server.ww`: internet" in page.text
+
+
+def test_the_report_marks_money_as_needing_a_person(tmp_path):
+    from wirewell.report import build
+    page = build(pay_project(tmp_path))
+    assert "**move money: ON** because \"testing payments, approved by the owner\"" in page.text
+    assert "a person approves first" in page.text
+
+
+def test_the_report_is_not_ready_with_an_open_question(tmp_path):
+    from wirewell.__main__ import main
+    root = example(tmp_path)
+    plural = root / "shared" / "plural.ww"
+    plural.write_text(plural.read_text(encoding="utf-8") + '\nformula later() as Text = ask the owner "Which office?"\n',
+                      encoding="utf-8")
+    out = tmp_path / "report.md"
+    assert main(["report", str(root), "--out", str(out)]) == 1
+    text = out.read_text(encoding="utf-8")
+    assert "**Not ready:**" in text and "the owner has 1 open question(s)" in text and "Which office?" in text
+
+
+def test_the_report_does_not_run_checks_on_a_project_that_fails_inspection(tmp_path):
+    from wirewell.report import build
+    page = build(example(tmp_path, "bad"))
+    assert not page.ready and "Not run: nothing runs until the project passes inspection." in page.text

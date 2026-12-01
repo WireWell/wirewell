@@ -31,3 +31,6 @@ jobs:
       - name: The readable example's checks pass
         working-directory: checker
         run: python -m wirewell test ../examples/readable/good
+      - name: The readable example's report says Ready
+        working-directory: checker
+        run: python -m wirewell report ../examples/readable/good

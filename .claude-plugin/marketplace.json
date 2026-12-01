@@ -1,0 +1,16 @@
+{
+  "name": "wirewell",
+  "owner": {
+    "name": "WireWell"
+  },
+  "metadata": {
+    "description": "The WireWell skill for AI coding agents."
+  },
+  "plugins": [
+    {
+      "name": "wirewell",
+      "source": "./claude-plugin",
+      "description": "Write WireWell code the way the language expects: read the project map, write readable sheets, pass ww check and ww test, and hand the owner a plain report."
+    }
+  ]
+}
