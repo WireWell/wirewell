@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import __future__
 import ast
+import builtins
 import contextlib
 import importlib
 import importlib.abc
@@ -111,13 +112,55 @@ def runtime_names() -> dict[str, object]:
         "Problem": problems.Problem, "Timeout": problems.Timeout, "TimedOut": problems.TimedOut,
         "Offline": problems.Offline, "Rejected": problems.Rejected,
         "join_text": values.join_text, "Quantity": values.Quantity,
-        "row_": tables.row_, "http": connectors.http,
+        "row_": tables.row_, "stopped_": effects.stopped_,
         "approve": person.approve, "tell_owner": person.tell_owner, "unknown": person.unknown, "person": person.person,
         "kit": pages.kit, "load": pages.load, "given": pages.given, "page": pages.page, "reload": pages.reload,
         "Loading": pages.Loading, "Empty": pages.Empty, "Failed": pages.Failed, "Ready": pages.Ready,
         "View": pages.View, "fakes": fakes, "expect_": expect_, "expect_true_": expect_true_,
     })
     return names
+
+
+# ---------------------------------------------------------------- what a sheet can reach
+
+# Built-ins a sheet never gets, so code the checker missed still can't look things up by name, run text as
+# code, open files, or reach inside the runtime.
+_WITHHELD = frozenset({"getattr", "setattr", "delattr", "hasattr", "eval", "exec", "compile", "globals", "locals",
+                       "vars", "open", "breakpoint", "input", "memoryview", "type", "object", "super", "help",
+                       "exit", "quit", "copyright", "credits", "license", "dir", "id"})
+_STANDARD_IMPORTS = frozenset({"__future__", "dataclasses", "typing", "decimal", "enum"})
+
+
+def _builtins_for(program: "Program") -> dict:
+    safe = {k: v for k, v in vars(builtins).items() if k not in _WITHHELD and not (k.startswith("__") and k not in
+            ("__build_class__", "__name__"))}
+
+    def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):  # noqa: A002 - Python's own names
+        top = name.split(".")[0]
+        if level or (top not in program.tops and top not in _STANDARD_IMPORTS):
+            raise RunError(f"A sheet tried to import `{name}`, which isn't part of this project. "
+                           "WireWell sheets only use other sheets.")
+        return builtins.__import__(name, globals, locals, fromlist, level)
+
+    safe["__import__"] = guarded_import
+    return safe
+
+
+def _refuse_back_doors(tree: ast.AST, rel: str) -> None:
+    """The same escape hatches `ww check` reports, refused again when the sheet loads."""
+    for node in ast.walk(tree):
+        bad = None
+        if isinstance(node, ast.Attribute) and node.attr.startswith("__"):
+            bad = node.attr
+        elif isinstance(node, ast.Name) and node.id.startswith("__") and node.id != "__name__":
+            bad = node.id
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            bad = "global"
+        elif isinstance(node, ast.Try) and any(isinstance(n, (ast.Return, ast.Break, ast.Continue))
+                                               for s in node.finalbody for n in ast.walk(s)):
+            bad = "leaving from finally"
+        if bad:
+            raise RunError(f"{rel}:{node.lineno}: `{bad}` isn't allowed in WireWell (#NOT-ALLOWED!).")
 
 
 # ---------------------------------------------------------------- loading
@@ -140,8 +183,9 @@ class Program:
             for layer in panel.get(key, []) or []:
                 roles[layer] = role
         addresses = panel.get("ADDRESSES", {})
+        # No breakers in the panel means every dangerous capability is OFF, not unguarded.
         self.setup = Setup(root=self.root, roles=roles, breakers_on=switched_on_panel(panel),
-                           uses_breakers="BREAKERS" in panel,
+                           uses_breakers=True,
                            addresses=dict(addresses) if isinstance(addresses, dict) else {},
                            data_dir=Path(data_dir) if data_dir else self.root / DATA_FOLDER)
         self.tops = {name.split(".")[0] for name in self.sources}
@@ -192,6 +236,7 @@ class Program:
             raise RunError(f"{rel}:{err.line}: {err.message}") from err
         except SyntaxError as err:
             raise RunError(f"{rel}:{err.lineno}: not valid WireWell (Python) syntax: {err.msg}") from err
+        _refuse_back_doors(tree, rel)
         if is_readable:
             _sheet_positions(tree)
         if rel.endswith(proj.TEST_SUFFIX):
@@ -243,9 +288,11 @@ class _Loader(importlib.abc.Loader):
             return
         ns = module.__dict__
         ns.update(runtime_names())
+        ns["__builtins__"] = _builtins_for(self.program)
         ns["__ww_sheet__"] = self.program.sources[self.name][1]
-        if self.program.setup.role(self.name) == "adapter":
+        if self.program.setup.role(self.name) == "adapter":  # only connectors talk to the internet
             ns["fake"] = connectors.stand_in_for(module)
+            ns["http"] = connectors.http
         code, layouts = self.program.compile_sheet(self.name)
         for layout in layouts:  # `@page(template=Detail)`: a layout is named by the design, not defined in code
             ns.setdefault(layout, layout)

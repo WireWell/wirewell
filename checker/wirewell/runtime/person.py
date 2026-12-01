@@ -83,9 +83,11 @@ def approve(plan) -> None:
                           "Add `pretend the person approves` (or `says no`).")
     if plan is None:
         raise NotApproved("There's no plan to show the person: it's missing.")
-    if not who.confirm(plan):
+    from wirewell.runtime.effects import snapshot
+    shown = snapshot(plan)  # changing the plan after this can't change what was approved
+    if not who.confirm(shown):
         raise Declined("The person said no, so the action stopped there.")
-    APPROVED.set((APPROVED.get() or ()) + (plan,))
+    APPROVED.set((APPROVED.get() or ()) + (shown,))
 
 
 def tell_owner(message) -> None:

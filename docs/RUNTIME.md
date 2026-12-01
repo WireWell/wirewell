@@ -21,10 +21,10 @@ Each command takes `--project <folder>` (`ww test` takes the folder directly); t
 | Line | At run time |
 |---|---|
 | `touches: internet, money` | Recorded. Connector calls are where the guardrails act (below). |
-| `try for up to 30 seconds` | Connectors give up in time (`http` uses what's left as its timeout). Running over raises `Timeout`. |
+| `try for up to 30 seconds` | Connectors give up in time: `http` uses what's left as its timeout and raises `Timeout`. Work that already finished is never turned into a `Timeout` afterwards, since a retry could then repeat it. |
 | `if it fails with Timeout, Offline` | Catches those problems by name. `anything` catches every problem, but never a guardrail. |
-| `only once per photo` | Once it finishes for that photo, running it again does nothing. Remembered in `.ww-data/once.json`, so it holds across runs. A failure isn't remembered, so it can be tried again. |
-| `one at a time per survey` | A second run for the same survey waits for the first. |
+| `only once per photo` | Once it finishes for that photo, running it again does nothing. Remembered in `.ww-data/once.json`, so it holds across runs. It doesn't count as finished if it failed, stopped after `if it fails with`, or the person said no, so it can be tried again. Records need an `id` so it can tell them apart. |
+| `one at a time per survey` | A second run for the same survey waits for the first. On one device, a second `ww run` or `ww show` on the same project waits for the first to finish, so two runs never save over each other. |
 | `ask a person to confirm plan` | Shows the plan and waits for a typed `yes`. A no stops the whole action, quietly. With no one at the keyboard, the answer is no. |
 | `tell the owner ...` | Printed, and kept in `.ww-data/owner.txt`. |
 | `ask the owner "..."` | Stops the program: the owner hasn't answered yet. |
@@ -39,9 +39,11 @@ Each command takes `--project <folder>` (`ww test` takes the folder directly); t
 
 These can't be caught by the program, not even with `anything`:
 
-- **Approval:** a connector that moves money or sends messages outside (`@uses(MoveMoney)`, `@uses(SendExternal)`) refuses unless, during this action, a person approved **one of the values being sent**. Approving one plan and sending another is refused.
-- **Breakers:** if the panel has the breaker OFF, a connector that does that thing refuses, even if someone runs the code without checking it first.
+- **Approval:** a connector that moves money or sends messages outside (`@uses(MoveMoney)`, `@uses(SendExternal)`) refuses unless, during this action, a person approved **every value being sent**, exactly as they saw it. Approving one plan and sending another is refused, and so is approving "pay 5 dollars" and also sending 999999 alongside it, or changing the plan after the person said yes.
+- **Breakers:** if the panel has the breaker OFF, a connector that does that thing refuses, even if someone runs the code without checking it first. A panel with no breaker lines leaves them all OFF.
 - **Checks can't reach real systems:** during `ww test`, a connector or table without a `pretend` refuses (`This check reached the real bank.preview()`). So does `http`.
+- **No back doors:** a sheet can't reach a function's unguarded insides, import anything outside the project, look things up by name (`getattr`, `eval`), or leave from a `finally` block. `ww check` reports these as `#NOT-ALLOWED!`, and the runtime refuses to load them as well.
+- **Only connectors reach the internet:** `http` exists only in connector sheets, and only at the address the owner put in the panel. A full address written in a connector is refused.
 
 ## Checks
 
@@ -83,6 +85,6 @@ Without one, the program stops and asks the owner for it. Records sent as a body
 - **Screens:** pages draw as text (`ww show`). There's no phone or web renderer yet.
 - **Secrets:** connectors can't use API keys yet.
 - **Syncing:** each field's sync rule is applied by `Table.merge`, but nothing syncs with a server yet.
-- **Many devices:** `one at a time` and `only once` hold within one device's runs, not across devices.
+- **Many devices:** `one at a time` and `only once` hold across runs on one device, not across devices.
 - **Python-syntax checks:** the Python-syntax examples' checks use made-up stand-in options (`photo_store.fake(unsent=2)`), so they don't run. Connector stand-ins take `fail_next=` and `returns=`.
 - **Clock:** `TODAY()` and `NOW()` aren't offered yet, because a formula that reads the clock isn't pure and the checker doesn't track that yet.

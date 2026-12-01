@@ -174,7 +174,7 @@ address office_server "https://office.example.com"
 
 Readable sheets get the same rules as Python ones, shown in readable words, with spreadsheet-style labels:
 
-`#CIRCULAR!` `#NO-TIME-LIMIT!` `#COPY!` `#NEEDS-CONFIRM!` `#BLANK-SCREEN!` `#PROTECTED!` `#LIVE-DATA!` `#UNDECLARED!` `#TWICE!` `#HIDES-ERRORS!` `#NOT-PURE!` `#FORBIDDEN!` `#NO-ABOUT!` `#WRONG-FOLDER!` `#WRONG-WAY!` `#NO-CHECK!` `#CHANGES-ON-SHOW!` `#WORDS!` `#BREAKER-OFF!` `#UNKNOWN-EFFECT!`
+`#CIRCULAR!` `#NO-TIME-LIMIT!` `#COPY!` `#NEEDS-CONFIRM!` `#BLANK-SCREEN!` `#PROTECTED!` `#LIVE-DATA!` `#UNDECLARED!` `#TWICE!` `#HIDES-ERRORS!` `#NOT-PURE!` `#FORBIDDEN!` `#NO-ABOUT!` `#WRONG-FOLDER!` `#WRONG-WAY!` `#NO-CHECK!` `#CHANGES-ON-SHOW!` `#WORDS!` `#BREAKER-OFF!` `#UNKNOWN-EFFECT!` `#NOT-ALLOWED!`
 
 The rule's code is shown too, e.g. `#NO-TIME-LIMIT!  actions/send.ww:6  (NO_DEADLINE)`, and `--json` gives both.
 

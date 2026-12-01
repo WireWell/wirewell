@@ -523,5 +523,5 @@ def test_trial_an_email_sent_through_an_unlabelled_connector_still_needs_a_perso
 def test_trial_a_made_up_effect_name_is_reported(tmp_path):
     mail = '"""Mail."""\n\n\n@uses(CustomerEmail)\ndef send(to: Text) -> Receipt:\n    return http.post(to)\n'
     root = make(tmp_path, {"connectors/mail.ww": mail})
-    (finding,) = check.run(root).findings
-    assert finding.code == "UNKNOWN_EFFECT" and "CustomerEmail" in finding.message
+    (finding,) = [f for f in check.run(root).findings if f.code == "UNKNOWN_EFFECT"]
+    assert "CustomerEmail" in finding.message
