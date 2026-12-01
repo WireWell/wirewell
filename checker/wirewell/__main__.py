@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Command line: `python -m wirewell check|context|python|test|run|show ...`."""
+"""Command line: `python -m wirewell check|context|python|init|test|report|run|show ...`."""
 
 from __future__ import annotations
 
@@ -32,6 +32,9 @@ def main(argv: list[str] | None = None) -> int:
     start.add_argument("--name", help="the project name (default: from the folder)")
     test = sub.add_parser("test", help="run the project's checks")
     test.add_argument("project", nargs="?", default=".", type=Path)
+    report = sub.add_parser("report", help="one plain page for the owner: inspection, checks, what it may do")
+    report.add_argument("project", nargs="?", default=".", type=Path)
+    report.add_argument("--out", type=Path, help="also save the page to this file, e.g. for a pull request")
     run = sub.add_parser("run", help="run one action, after the project passes inspection")
     run.add_argument("action")
     run.add_argument("values", nargs="*", help="the action's values: 7, 2.5, Yes, No or text")
@@ -52,6 +55,18 @@ def main(argv: list[str] | None = None) -> int:
             print(f"✗ {err}", file=sys.stderr)
             return 2
         return 0
+    if args.command == "report":
+        from wirewell.report import build
+        from wirewell.runtime.program import RunError
+        try:
+            page = build(args.project)
+        except (ProjectError, RunError) as err:
+            print(f"✗ {err}", file=sys.stderr)
+            return 2
+        print(page.text, end="")
+        if args.out:
+            args.out.write_text(page.text, encoding="utf-8")
+        return 0 if page.ready else 1
     if args.command in ("test", "run", "show"):
         from wirewell.runtime.cli import main as run_main
         return run_main(args)
