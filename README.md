@@ -17,6 +17,37 @@ That discipline includes:
 
 > Status: **design, working checker, first runtime.** The checker reads the readable syntax (`docs/GRAMMAR.md` lists what works today) as well as the Python-syntax prototype, and enforces the same rules on both. The runtime (`docs/RUNTIME.md`) runs checks, actions and text previews of pages, and enforces the guardrails again while running. There's no phone or web screen renderer yet.
 
+## Get started
+
+You need Python 3.12 or newer. Then:
+
+```bash
+pip install "git+https://github.com/WireWell/wirewell#subdirectory=checker"
+ww init my-app
+cd my-app
+ww check                          # inspect it: no problems found
+ww test                           # run its checks
+ww run add_job "Smith kitchen" 3  # run an action
+ww show JobList                   # see a screen, as text
+```
+
+A WireWell sheet reads like this:
+
+```
+action send_one(photo: Photo)
+    touches: internet, device storage
+    only once per photo
+
+    try for up to 60 seconds
+        let receipt = office_server.upload(photo)
+    if it fails with Timeout, Offline
+        stop                          -- the photo stays on the device; nothing is lost
+
+    update Photos set sent = Yes where id = photo.id
+```
+
+Leave out the time limit and `ww check` says `#NO-TIME-LIMIT!`, with the line and the fix. Send a customer email without `ask a person to confirm` and it says `#NEEDS-CONFIRM!`, and the runtime refuses to send it anyway.
+
 ## What's here
 
 | Path | What it is |
@@ -33,7 +64,7 @@ That discipline includes:
 | `examples/readable/` | The same two projects written in the readable syntax |
 | `trials/` | What each AI model wrote in the fluency trial |
 
-## Try the checker
+## Try the examples
 
 ```bash
 cd checker

@@ -422,3 +422,15 @@ def test_guardrails_cannot_be_caught_by_anything():
     from wirewell.runtime.problems import Guardrail
     assert not issubclass(LiveData, Exception) and issubclass(LiveData, Guardrail)
     assert PersonStandIn("approves").confirm("plan") is True
+
+
+def test_ww_init_starts_a_project_that_passes_inspection_and_its_checks(tmp_path, capsys):
+    folder = tmp_path / "jobs-app"
+    assert main(["init", str(folder)]) == 0
+    assert 'panel for "Jobs App"' in (folder / "panel.ww").read_text(encoding="utf-8")
+    assert check.run(folder).findings == []
+    assert all(r.passed for r in run_checks(folder))
+    run_action(folder, "add_job", ["Smith kitchen", 3], None)
+    run_action(folder, "add_job", ["Smith kitchen", 3], None)  # once per customer
+    assert sum("Smith kitchen" in line for line in show_page(folder, "JobList", [], None)) == 1
+    assert main(["init", str(folder)]) == 2  # never writes over an existing project

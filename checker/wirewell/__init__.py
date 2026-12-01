@@ -1,2 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-"""WireWell prototype checker: enforces WireWell's project and effect rules on Python-syntax `.ww` files."""
+"""WireWell: the checker that enforces its rules on .ww sheets, and the runtime that runs them."""
+
+__version__ = "0.2.0"
