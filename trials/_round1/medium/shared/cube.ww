@@ -1,0 +1,6 @@
+"""Say a cube volume in cubic feet: 412.5 cu ft."""
+
+
+def cu_ft(volume: float) -> str:
+    """`cu_ft(412.5)` -> "412.5 cu ft"; whole numbers keep one decimal: "400.0 cu ft"."""
+    return f"{volume:.1f} cu ft"

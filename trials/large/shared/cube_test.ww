@@ -1,0 +1,9 @@
+"""Tests for shared/cube."""
+
+from shared.cube import cu_ft
+
+
+def test_cu_ft_shows_one_decimal_place():
+    assert cu_ft(412.5 * ft3) == "412.5 cu ft"
+    assert cu_ft(40 * ft3) == "40.0 cu ft"
+    assert cu_ft(0 * ft3) == "0.0 cu ft"

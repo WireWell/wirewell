@@ -1,0 +1,9 @@
+about "Photos taken during a survey, kept on the device until the office has them."
+
+table Photos
+    id: AutoNumber
+    survey: Number
+    room: Text
+    taken: Date and Time
+    sent: Yes/No = No
+    note: Text, keep unless blank   -- syncing never overwrites a note with nothing

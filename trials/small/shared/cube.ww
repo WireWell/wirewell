@@ -1,0 +1,6 @@
+"""Format a survey's total cube for people to read: 412.5 cu ft."""
+
+
+def cu_ft_text(ft3: float) -> str:
+    """`cu_ft_text(412.5)` -> "412.5 cu ft"."""
+    return f"{ft3:.1f} cu ft"

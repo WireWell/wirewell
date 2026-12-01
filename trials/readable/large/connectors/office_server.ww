@@ -1,0 +1,7 @@
+"""Talk to the office server. The only sheet that knows its URLs. Hand-written connector (Python syntax)."""
+
+
+@uses(Net)
+@errors(Timeout, Offline, Rejected)
+def upload(photo: Photo) -> Receipt:
+    return http.post("/api/photos", body=photo.bytes)

@@ -1,0 +1,9 @@
+use count, send_photos
+
+formula waiting_text(n: Number) as Text
+    = count(n, "photo") & " waiting"
+
+
+action refresh(survey: Number)
+    touches: internet
+    send_photos(survey)

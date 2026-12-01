@@ -1,0 +1,26 @@
+"""Submit a survey and email the customer a confirmation with the total cube."""
+
+from data import email_api
+from domain.confirmation import ConfirmationFailed, ConfirmationSent
+
+
+@serial_per("survey_id")
+@uses(Net, SendExternal)
+@idempotent(key="survey_id")
+def submit(survey_id: int, customer_email: str, subject: str, body: str) -> ConfirmationSent | ConfirmationFailed:
+    with deadline(seconds=30):
+        plan = email_api.preview(customer_email, subject, body)
+    approve(plan)
+    try:
+        with deadline(seconds=30):
+            email_api.send(plan)
+    except (TimedOut, Offline, Rejected) as problem:
+        return ConfirmationFailed(survey_id, reason=str(problem))
+    return ConfirmationSent(survey_id)
+
+
+@uses(Net)
+@errors(TimedOut, Offline, Rejected)
+def confirmation_status(survey_id: int) -> ConfirmationSent | ConfirmationFailed | None:
+    with deadline(seconds=30):
+        return email_api.status(survey_id)

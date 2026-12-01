@@ -1,0 +1,6 @@
+"""Card-shaped kit components: status cards and empty states."""
+
+
+def status_card(title: str, detail: str) -> View:
+    """A titled card with one line of detail, for 'Submitted', 'Sent', and similar outcomes."""
+    return View("status_card", title=title, detail=detail)

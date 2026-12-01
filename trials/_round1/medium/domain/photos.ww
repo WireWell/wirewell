@@ -1,0 +1,18 @@
+"""What a photo send produced: sent, or left on the device with the reason."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Sent:
+    photo_id: int
+
+
+@dataclass(frozen=True)
+class Failed:
+    photo_id: int
+    reason: str
+
+
+def left_behind(results: list[Sent | Failed]) -> int:
+    return sum(1 for r in results if isinstance(r, Failed))

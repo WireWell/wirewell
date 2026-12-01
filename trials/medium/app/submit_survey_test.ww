@@ -1,0 +1,17 @@
+"""Tests for app/submit_survey: the confirmation is sent, or the failure is reported."""
+
+from app.submit_survey import submit
+from data import email_api
+from domain.confirmation import ConfirmationFailed, ConfirmationSent
+
+
+def test_the_customer_is_emailed_the_confirmation():
+    with fakes(email_api=email_api.fake()):
+        result = submit(7, "ann@example.com", "Survey received", "Total cube: 412.5 cu ft")
+    assert result == ConfirmationSent(7)
+
+
+def test_a_failed_email_is_reported_not_hidden():
+    with fakes(email_api=email_api.fake(fail_next=1)):
+        result = submit(7, "ann@example.com", "Survey received", "Total cube: 412.5 cu ft")
+    assert isinstance(result, ConfirmationFailed)

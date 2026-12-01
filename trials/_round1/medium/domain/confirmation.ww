@@ -1,0 +1,14 @@
+"""What sending a survey confirmation produced: sent, or not sent with the reason."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ConfirmationSent:
+    survey_id: int
+
+
+@dataclass(frozen=True)
+class ConfirmationFailed:
+    survey_id: int
+    reason: str

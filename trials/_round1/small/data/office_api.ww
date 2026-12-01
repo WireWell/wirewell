@@ -1,0 +1,7 @@
+"""Talk to the office server. The only module that knows its URLs."""
+
+
+@uses(Net)
+@errors(TimedOut, Offline, Rejected)
+def upload_photo(photo: StoredPhoto) -> Receipt:
+    return http.post("/api/photos", body=photo.bytes)

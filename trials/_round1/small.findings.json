@@ -1,0 +1,12 @@
+{
+  "summary": "checked 13 modules, 13 functions, 5 tests",
+  "findings": [
+    {
+      "code": "PAGE_SIDE_EFFECT",
+      "path": "ui/submitted.ww",
+      "line": 11,
+      "message": "Page `submitted` runs `submit_survey()` while it renders, and that uses SendExternal. Every reload or revisit would do it again.",
+      "fix": "Run the action from a button handler (kit.button(..., on_tap=...)) and let the page only read its result."
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+"""Every sentence in the confirmation email the customer gets when a survey is submitted."""
+
+from shared.cube import cu_ft
+
+SUBJECT = "Your moving survey is complete"
+
+
+def body(total: Volume) -> str:
+    return (
+        f"Thanks for having us round. Your survey is complete and comes to {cu_ft(total)} in total. "
+        "Your move coordinator will be in touch with your quote."
+    )

@@ -1,0 +1,15 @@
+about "The Summary screen for one survey."
+
+use Photos, send_photos, words.summary
+
+page Summary(survey: Number)
+    layout: Detail
+
+    show Photos where survey = survey
+        while loading:   placeholder 6 rows
+        if empty:        message words.no_items
+        if it fails:     problem words.load_failed, with Retry
+        when ready:
+            photos  ready
+
+    button words.send does send_photos(survey)

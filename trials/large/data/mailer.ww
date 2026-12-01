@@ -1,0 +1,21 @@
+"""Send email to customers. The only module that knows the email service."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class EmailPlan:
+    to: str
+    subject: str
+    body: str
+
+
+def preview(to: str, subject: str, body: str) -> EmailPlan:
+    """Dry run: the exact email that would go out, for a human to approve."""
+    return EmailPlan(to=to, subject=subject, body=body)
+
+
+@uses(Net, SendExternal)
+@errors(TimedOut, Offline, Rejected)
+def send(plan: EmailPlan) -> Receipt:
+    return http.post(unknown("Which service sends customer emails, and at what URL?"), body=plan)

@@ -1,0 +1,21 @@
+about "Submit a survey and email the customer a confirmation with the survey's total cube."
+
+use Surveys, customer_mail, confirmation_body, words.confirmation
+
+action submit_survey(survey: Number)
+    touches: customer email, Surveys
+    one at a time per survey
+    only once per survey
+
+    let record = Surveys.get(survey)
+    update Surveys set submitted = Yes where id = survey
+
+    -- ask the owner: is total_cube stored on the survey, or added up from the rooms?
+    let cube = ask the owner "How is a survey's total cube in cubic feet worked out?"
+
+    try for up to 30 seconds
+        let receipt = customer_mail.send(record.customer_email, words.subject, confirmation_body(words.body_start, cube, words.body_end))
+    if it fails with Timeout, Offline, Rejected
+        stop                          -- submitted stays Yes; confirmation_sent stays No so it can be retried
+
+    update Surveys set confirmation_sent = Yes where id = survey

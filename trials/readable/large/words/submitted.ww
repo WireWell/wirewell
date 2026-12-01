@@ -1,0 +1,12 @@
+about "Everything the confirmation email and the Submitted screen say."
+
+words submitted
+    email_subject      = "Your survey is in"
+    email_intro        = "Thank you. Your survey has been submitted. Total cube: "
+    cubic_feet         = " cubic feet."
+    loading_failed     = "The submission didn't load. Check your signal and try again."
+    not_submitted      = "This survey hasn't been submitted yet."
+    confirmation_sent  = "Confirmation emailed to the customer."
+    confirmation_failed = "The confirmation email didn't send. Tap Send again to retry."
+    confirmation_waiting = "Sending the confirmation email..."
+    send_again         = "Send again"

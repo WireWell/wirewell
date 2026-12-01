@@ -1,0 +1,33 @@
+"""Submit a survey and email the customer a confirmation with its total cube."""
+
+from data import mail
+from domain.confirmation import (
+    ConfirmationEmail,
+    ConfirmationNotSent,
+    ConfirmationResult,
+    ConfirmationSent,
+)
+from shared.cube import cu_ft_text
+
+
+@uses(SendExternal)
+@idempotent(key="survey_id")
+def submit_survey(
+    survey_id: int,
+    customer_email: str,
+    total_cube_ft3: float,
+    subject: str,
+    body: str,
+) -> ConfirmationResult:
+    message = ConfirmationEmail(
+        to=customer_email,
+        subject=subject,
+        body=body.format(cube=cu_ft_text(total_cube_ft3)),
+    )
+    approve(message)  # the surveyor's Submit tap is the human approval; agent messages never count
+    try:
+        with deadline(seconds=60):
+            mail.send_email(message)
+    except (TimedOut, Offline, Rejected) as problem:
+        return ConfirmationNotSent(survey_id, reason=str(problem))
+    return ConfirmationSent(survey_id)

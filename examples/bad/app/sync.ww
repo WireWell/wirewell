@@ -1,0 +1,8 @@
+"""What the surveyor is told after Sync."""
+
+
+def photos_left_message(failed: int) -> str | None:
+    if failed <= 0:
+        return None
+    photos = "1 photo" if failed == 1 else f"{failed} photos"
+    return f"Your survey reached the office, but {photos} did not. They are still on this device."

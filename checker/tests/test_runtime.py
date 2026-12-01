@@ -1,0 +1,424 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Tests for the runtime: programs run, checks run against stand-ins, and the guardrails hold while running."""
+
+from __future__ import annotations
+
+import http.server
+import json
+import shutil
+import textwrap
+import threading
+from pathlib import Path
+
+import pytest
+
+from wirewell import check
+from wirewell.__main__ import main
+from wirewell.runtime import Program, open_questions, run_action, run_checks, show_page
+from wirewell.runtime.person import PersonStandIn, TerminalPerson
+from wirewell.runtime.problems import BreakerOff, LiveData, NotApproved, Timeout, UnitMismatch, WrongValue
+from wirewell.runtime.values import COUNT, ROUND, ROUNDDOWN, ROUNDUP, SUM, Quantity, join_text
+
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples" / "readable"
+
+
+def write(root: Path, files: dict[str, str]) -> Path:
+    for rel, text in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(textwrap.dedent(text), encoding="utf-8")
+    return root
+
+
+def example(tmp_path: Path, name: str = "good") -> Path:
+    dest = tmp_path / name
+    shutil.copytree(EXAMPLES / name, dest)
+    return dest
+
+
+# ---------------------------------------------------------------- a payments project
+
+PANEL = """\
+panel for "pay-test"
+order: shared, words, connectors, tables, actions, pages
+breaker move money ON because "testing payments, approved by the owner"
+owner: owner@example.com
+"""
+
+BANK = '''\
+"""The bank. Hand-written connector (Python syntax)."""
+
+
+@uses(Net)
+@errors(Timeout, Offline, Rejected)
+def preview(amount: Number) -> Plan:
+    return {"amount": amount, "to": "Acme Supply"}
+
+
+@uses(Net, MoveMoney)
+@errors(Timeout, Offline, Rejected)
+def send(plan: Plan) -> Receipt:
+    return http.post("/pay", body=plan)
+'''
+
+PAYMENTS = """\
+about "Payments that went out."
+
+table Payments
+    id: AutoNumber
+    amount: Number
+    sent: Yes/No = No
+"""
+
+PAY = """\
+about "Pay a supplier, once a person confirms the exact plan."
+
+use bank, Payments
+
+action pay(amount: Number)
+    touches: internet, money, Payments
+    only once per amount
+
+    try for up to 30 seconds
+        let plan = bank.preview(amount)
+    if it fails with Timeout, Offline, Rejected
+        stop
+
+    ask a person to confirm plan
+
+    try for up to 30 seconds
+        let receipt = bank.send(plan)
+    if it fails with Timeout, Offline, Rejected
+        stop
+
+    add to Payments (amount: amount, sent: Yes)
+"""
+
+PAY_TEST = """\
+about "Checks for actions/pay."
+
+use pay, Payments, bank
+
+check "a payment goes out once the person approves"
+    pretend Payments is empty
+    pretend bank works
+    pretend the person approves
+
+    pay(25)
+
+    expect COUNT(Payments where sent = Yes) = 1
+
+check "nothing is paid when the person says no"
+    pretend Payments is empty
+    pretend bank works
+    pretend the person says no
+
+    pay(25)
+
+    expect COUNT(Payments where sent = Yes) = 0
+
+check "a failed payment is not recorded as sent"
+    pretend Payments is empty
+    pretend bank always fails with Rejected
+    pretend the person approves
+
+    pay(25)
+
+    expect COUNT(Payments) = 0
+"""
+
+
+def pay_project(tmp_path: Path, panel: str = PANEL) -> Path:
+    return write(tmp_path / "pay", {
+        "panel.ww": panel, "connectors/bank.ww": BANK, "tables/payments.ww": PAYMENTS,
+        "actions/pay.ww": PAY, "actions/pay_test.ww": PAY_TEST,
+    })
+
+
+class _Bank(http.server.BaseHTTPRequestHandler):
+    received: list = []
+
+    def do_POST(self):  # noqa: N802 - http.server's name
+        body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        _Bank.received.append(json.loads(body))
+        answer = json.dumps({"receipt": "R-1"}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(answer)))
+        self.end_headers()
+        self.wfile.write(answer)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def bank_server():
+    _Bank.received = []
+    server = http.server.HTTPServer(("127.0.0.1", 0), _Bank)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+
+
+# ---------------------------------------------------------------- checks
+
+def test_the_good_example_checks_pass(tmp_path):
+    results = run_checks(example(tmp_path))
+    assert [r.passed for r in results] == [True, True], [r.message for r in results]
+
+
+def test_a_failing_expect_says_what_the_value_was(tmp_path):
+    root = example(tmp_path)
+    sheet = root / "actions" / "send_photos_test.ww"
+    sheet.write_text(sheet.read_text(encoding="utf-8").replace("fails once", "fails twice"), encoding="utf-8")
+    failed = [r for r in run_checks(root) if not r.passed]
+    assert len(failed) == 1
+    assert "it was 2, not 1" in failed[0].message
+    assert failed[0].where == "actions/send_photos_test.ww:11"
+
+
+def test_the_payment_project_passes_inspection_and_its_checks(tmp_path):
+    root = pay_project(tmp_path)
+    assert check.run(root).findings == []
+    results = run_checks(root)
+    assert all(r.passed for r in results), [(r.name, r.message) for r in results]
+    assert len(results) == 3
+
+
+def test_a_check_that_forgets_a_pretend_is_refused(tmp_path):
+    root = pay_project(tmp_path)
+    sheet = root / "actions" / "pay_test.ww"
+    sheet.write_text(sheet.read_text(encoding="utf-8").replace("    pretend bank works\n    pretend the person approves",
+                                                               "    pretend the person approves", 1), encoding="utf-8")
+    first = run_checks(root)[0]
+    assert not first.passed
+    assert "reached the real bank.preview()" in first.message
+
+
+def test_a_check_that_reaches_an_unpretended_table_is_refused(tmp_path):
+    root = pay_project(tmp_path)
+    sheet = root / "actions" / "pay_test.ww"
+    sheet.write_text(sheet.read_text(encoding="utf-8").replace("    pretend Payments is empty\n", "", 1), encoding="utf-8")
+    first = run_checks(root)[0]
+    assert not first.passed and "reached the real Payments table" in first.message
+
+
+def test_approval_needs_a_pretend_person_in_a_check(tmp_path):
+    root = pay_project(tmp_path)
+    sheet = root / "actions" / "pay_test.ww"
+    sheet.write_text(sheet.read_text(encoding="utf-8").replace("    pretend the person approves\n", "", 1), encoding="utf-8")
+    first = run_checks(root)[0]
+    assert not first.passed and "pretend the person approves" in first.message
+
+
+# ---------------------------------------------------------------- live runs and guardrails
+
+def test_a_live_payment_asks_the_person_sends_the_plan_and_happens_only_once(tmp_path, bank_server):
+    root = pay_project(tmp_path, PANEL + f'address bank "{bank_server}"\n')
+    shown = []
+    person = TerminalPerson(ask=lambda prompt: shown.append(prompt) or "yes", interactive=True)
+    run_action(root, "pay", [25], person)
+    assert _Bank.received == [{"amount": 25, "to": "Acme Supply"}]
+    assert len(shown) == 1
+    run_action(root, "pay", [25], person)  # only once per amount: the second run does nothing
+    assert len(_Bank.received) == 1
+    rows = json.loads((root / ".ww-data" / "tables" / "Payments.json").read_text(encoding="utf-8"))["rows"]
+    assert [(r["amount"], r["sent"]) for r in rows] == [(25, True)]
+
+
+def test_no_person_at_the_keyboard_means_no(tmp_path, bank_server):
+    root = pay_project(tmp_path, PANEL + f'address bank "{bank_server}"\n')
+    run_action(root, "pay", [25], TerminalPerson(interactive=False))
+    assert _Bank.received == []
+    assert not (root / ".ww-data" / "tables" / "Payments.json").exists()
+
+
+def test_sending_something_other_than_the_approved_plan_is_refused(tmp_path, bank_server):
+    root = pay_project(tmp_path, PANEL + f'address bank "{bank_server}"\n')
+    pay = root / "actions" / "pay.ww"
+    pay.write_text(pay.read_text(encoding="utf-8").replace("bank.send(plan)", "bank.send(bank.preview(amount * 10))"),
+                   encoding="utf-8")
+    with pytest.raises(NotApproved, match="no person approved this exact plan"):
+        run_action(root, "pay", [25], TerminalPerson(ask=lambda p: "yes", interactive=True))
+    assert _Bank.received == []
+
+
+def test_a_breaker_that_is_off_stops_the_payment_while_running(tmp_path, bank_server):
+    panel = PANEL.replace('breaker move money ON because "testing payments, approved by the owner"', "breaker move money OFF")
+    root = pay_project(tmp_path, panel + f'address bank "{bank_server}"\n')
+    assert any(f.code == "BREAKER_OFF" for f in check.run(root).findings)  # the checker says so first...
+    with pytest.raises(BreakerOff):  # ...and the runtime refuses even if someone runs it anyway
+        run_action(root, "pay", [25], TerminalPerson(ask=lambda p: "yes", interactive=True))
+    assert _Bank.received == []
+
+
+def test_a_connector_with_no_address_asks_the_owner(tmp_path):
+    root = example(tmp_path)
+    write(root, {".ww-data/tables/Photos.json": json.dumps(
+        {"next_id": 2, "rows": [{"id": 1, "survey": 7, "room": "Hall", "taken": None, "sent": False, "note": ""}]})})
+    from wirewell.runtime.problems import Unanswered
+    with pytest.raises(Unanswered, match='address office_server "https://..."'):
+        run_action(root, "send_photos", [7], None)
+
+
+def test_an_unreachable_server_is_handled_as_the_sheet_says(tmp_path):
+    root = example(tmp_path)
+    (root / "panel.ww").write_text((root / "panel.ww").read_text(encoding="utf-8") +
+                                   'address office_server "http://127.0.0.1:9"\n', encoding="utf-8")
+    write(root, {".ww-data/tables/Photos.json": json.dumps(
+        {"next_id": 2, "rows": [{"id": 1, "survey": 7, "room": "Hall", "taken": None, "sent": False, "note": ""}]})})
+    run_action(root, "send_photos", [7], None)  # Offline is caught by `if it fails with Timeout, Offline`
+    rows = json.loads((root / ".ww-data" / "tables" / "Photos.json").read_text(encoding="utf-8"))["rows"]
+    assert rows[0]["sent"] is False  # the photo stays on the device
+
+
+def test_ww_run_refuses_a_project_with_problems_or_open_questions(tmp_path, capsys):
+    bad = example(tmp_path, "bad")
+    assert main(["run", "send_photos", "7", "--project", str(bad)]) == 1
+    assert "Nothing runs until the project passes inspection" in capsys.readouterr().out
+    root = example(tmp_path)
+    write(root, {"rules/waiting.ww": """\
+        about "How many photos are still waiting, in words."
+
+        use count
+
+        formula waiting_text(n: Number) as Text
+            = count(n, ask the owner "Call them photos or pictures?") & " waiting"
+        """})
+    assert open_questions(root) == [("rules/waiting.ww", 6, "Call them photos or pictures?")]
+
+
+# ---------------------------------------------------------------- pages
+
+def test_every_state_of_a_page_can_be_shown(tmp_path):
+    root = example(tmp_path)
+    lines = {s: show_page(root, "Summary", [7], None, state=s) for s in ("loading", "empty", "failed")}
+    assert "placeholder  (rows: 6)" in lines["loading"][1]
+    assert "No photos yet" in lines["empty"][1]
+    assert "didn't load" in lines["failed"][1] and "with Retry" in lines["failed"][1]
+
+
+def test_a_page_shows_records_and_its_button_runs_the_action(tmp_path):
+    root = example(tmp_path)
+    write(root, {".ww-data/tables/Photos.json": json.dumps(
+        {"next_id": 2, "rows": [{"id": 1, "survey": 7, "room": "Hall", "taken": None, "sent": False, "note": ""}]})})
+    lines = show_page(root, "Summary", [7], None)
+    assert any("room: Hall" in line for line in lines)
+    assert any(line.strip() == "[1] Send photos" for line in lines)
+
+
+# ---------------------------------------------------------------- tables and conditions
+
+TABLE_PROJECT = {
+    "panel.ww": 'panel for "t"\norder: shared, tables, actions\n',
+    "tables/notes.ww": """\
+        about "Notes."
+
+        table Notes
+            id: AutoNumber
+            room: Text
+            done: Yes/No = No
+            note: Text, keep unless blank
+        """,
+}
+
+
+def test_where_conditions_with_and_or_not_and_missing(tmp_path):
+    root = write(tmp_path / "t", TABLE_PROJECT)
+    with Program(root) as program, program.running(in_check=True):
+        notes = program.module("tables.notes").Notes
+        from wirewell.runtime.program import fakes
+        with fakes(Notes=notes.fake('has 2 notes with room "Hall"; has 1 done note with room "Den"; has 1 note')):
+            from wirewell.runtime.tables import row_
+            assert len(notes.where(row_.room == "Hall")) == 2
+            assert len(notes.where((row_.room == "Hall") | (row_.done == True))) == 3  # noqa: E712
+            assert len(notes.where(~(row_.done == True))) == 3  # noqa: E712
+            assert len(notes.where(row_.room == None)) == 1  # noqa: E711
+            assert notes.update(where=(row_.room == "Den"), done=False) == 1
+            with pytest.raises(WrongValue, match="takes Yes or No"):
+                notes.add(room="Hall", done="yes")
+            with pytest.raises(WrongValue, match="no field called `colour`"):
+                notes.add(colour="red")
+            record = notes.get(1)
+            with pytest.raises(WrongValue, match="can't be changed directly"):
+                record.room = "Attic"
+            assert notes.merge(record, {"note": "", "room": "Attic"}) == {**record.fields(), "room": "Attic"}
+
+
+def test_a_pretend_phrase_wireWell_does_not_understand_is_an_error(tmp_path):
+    root = write(tmp_path / "t", TABLE_PROJECT)
+    with Program(root) as program, program.running(in_check=True):
+        notes = program.module("tables.notes").Notes
+        with pytest.raises(WrongValue, match="doesn't know what `shiny` means"):
+            notes.fake("has 2 shiny notes")
+        with pytest.raises(WrongValue, match="no field called `colour`"):
+            notes.fake('has 1 note with colour "red"')
+
+
+def test_compiled_conditions_use_record_operators(tmp_path):
+    root = write(tmp_path / "t", {**TABLE_PROJECT, "actions/tidy.ww": """        about "Tidy notes."
+
+        use Notes
+
+        action tidy(room_name: Text)
+            touches: Notes
+            only once per room_name
+            update Notes set done = Yes where not done = Yes and room is missing or room = room_name
+        """})
+    from wirewell.project import compiled_python
+    assert ("Notes.update(where=(((~(row_.done == True)) & (row_.room == None)) | (row_.room == room_name)), done=True)"
+            in compiled_python(root / "actions/tidy.ww"))
+
+
+def test_a_whole_table_counts_and_loops_as_its_records(tmp_path):
+    root = write(tmp_path / "t", TABLE_PROJECT)
+    with Program(root) as program, program.running(in_check=True):
+        notes = program.module("tables.notes").Notes
+        from wirewell.runtime.program import fakes
+        with fakes(Notes=notes.fake("has 3 notes")):
+            assert COUNT(notes) == 3
+            assert [n.id for n in notes] == [1, 2, 3]
+
+
+# ---------------------------------------------------------------- values
+
+def test_text_joins_like_a_spreadsheet():
+    assert join_text(2, " photos") == "2 photos"
+    assert join_text(2.0, "") == "2"
+    assert join_text(True, "/", False) == "Yes/No"
+    with pytest.raises(WrongValue, match="missing"):
+        join_text("Hello ", None)
+
+
+def test_units_convert_cancel_and_refuse_nonsense():
+    assert Quantity(12, "inches") + Quantity(1, "foot") == Quantity(24, "inches")
+    weight = Quantity(10, "cubic feet") * Quantity(7, "pounds per cubic foot")
+    assert weight == Quantity(70, "pounds") and str(weight) == "70 pounds"
+    assert str(Quantity(1, "pound")) == "1 pound"
+    with pytest.raises(UnitMismatch, match="measure different things"):
+        Quantity(18.5, "inches") + Quantity(7, "pounds")
+    assert ROUND(Quantity(2.5, "pounds"), 0) == Quantity(3, "pounds")
+
+
+def test_spreadsheet_functions():
+    assert ROUND(2.5) == 3 and ROUND(-2.5) == -3 and ROUND(2.345, 2) == 2.35
+    assert ROUNDUP(2.1) == 3 and ROUNDDOWN(2.9) == 2
+    assert SUM([1, 2], 3) == 6
+    assert COUNT([1, 2, 3]) == 3 and COUNT(1, None, 3) == 2
+
+
+def test_a_time_limit_that_runs_over_is_a_timeout():
+    import time
+
+    from wirewell.runtime.effects import deadline
+    with pytest.raises(Timeout):
+        with deadline(seconds=0.01):
+            time.sleep(0.05)
+
+
+def test_guardrails_cannot_be_caught_by_anything():
+    from wirewell.runtime.problems import Guardrail
+    assert not issubclass(LiveData, Exception) and issubclass(LiveData, Guardrail)
+    assert PersonStandIn("approves").confirm("plan") is True

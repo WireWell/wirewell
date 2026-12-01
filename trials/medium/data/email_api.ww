@@ -1,0 +1,18 @@
+"""Send email through the mail service. The only module that knows its URLs."""
+
+
+@uses(Net)
+def preview(to: str, subject: str, body: str) -> EmailPlan:
+    return http.post("/api/email/preview", json={"to": to, "subject": subject, "body": body})
+
+
+@uses(Net, SendExternal)
+@errors(TimedOut, Offline, Rejected)
+def send(plan: EmailPlan) -> Receipt:
+    return http.post("/api/email/send", json=plan.payload)
+
+
+@uses(Net)
+@errors(TimedOut, Offline, Rejected)
+def status(survey_id: int) -> ConfirmationSent | ConfirmationFailed | None:
+    return http.get(f"/api/email/status/{survey_id}")

@@ -1,0 +1,11 @@
+panel for "photo-sender-example"
+
+-- Layers: which sheets may use which. Each may use the ones before it, never after.
+order: shared, rules, words, connectors, tables, actions, pages
+
+-- Breakers: dangerous capabilities, OFF unless the owner switches them on here
+breaker send customer email   ON   because "survey confirmations to customers, approved by the owner"
+breaker move money            OFF
+breaker delete records        OFF
+
+owner: owner@example.com      -- the business owner, not the AI

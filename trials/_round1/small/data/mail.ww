@@ -1,0 +1,21 @@
+"""Send confirmation emails to customers. The only module that knows the mail server."""
+
+from dataclasses import dataclass, field
+
+from domain.confirmation import ConfirmationEmail
+
+
+@uses(SendExternal)
+@errors(TimedOut, Offline, Rejected)
+def send_email(message: ConfirmationEmail) -> None:
+    smtp.send(to=message.to, subject=message.subject, body=message.body)
+
+
+@dataclass
+class FakeMail:
+    fail_next: int = 0
+    sent: list[ConfirmationEmail] = field(default_factory=list)
+
+
+def fake(fail_next: int = 0) -> FakeMail:
+    return FakeMail(fail_next=fail_next)

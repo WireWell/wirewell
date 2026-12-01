@@ -1,0 +1,7 @@
+about "What the surveyor is told after Sync."
+
+formula photos_left_message(failed: Number) as Text
+    if failed <= 0
+        give back blank
+    let photos = IF(failed = 1, "1 photo", failed & " photos")
+    give back "Your survey reached the office, but " & photos & " did not. They are still on this device."

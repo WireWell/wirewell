@@ -1,0 +1,6 @@
+"""Update the portal's work orders. Hand-written connector (Python syntax)."""
+
+
+@uses(WriteForeign, Db)
+def mark_surveyed(work_order: int) -> None:
+    db.execute("UPDATE work_orders SET status = 'surveyed' WHERE id = :id", id=work_order)

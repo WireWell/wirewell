@@ -1,0 +1,13 @@
+about "The Submitted screen for one survey: whether the customer's confirmation email has gone out."
+
+use Surveys, words.confirmation
+
+page Submitted(survey: Number)
+    layout: Detail
+
+    show Surveys where id = survey
+        while loading:   placeholder 3 rows
+        if empty:        message words.not_found
+        if it fails:     problem words.load_failed, with Retry
+        when ready:
+            status  words.status_label, ready.confirmation

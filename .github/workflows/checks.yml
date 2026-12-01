@@ -1,0 +1,33 @@
+# Every pull request: the checker's and runtime's tests, and the examples behave as documented.
+name: checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install pytest
+      - name: Tests
+        working-directory: checker
+        run: python -m pytest -q
+      - name: Good examples pass inspection; bad ones don't
+        working-directory: checker
+        run: |
+          python -m wirewell check ../examples/good
+          python -m wirewell check ../examples/readable/good
+          ! python -m wirewell check ../examples/bad
+          ! python -m wirewell check ../examples/readable/bad
+      - name: The readable example's checks pass
+        working-directory: checker
+        run: python -m wirewell test ../examples/readable/good

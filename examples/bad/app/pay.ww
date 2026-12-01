@@ -1,0 +1,11 @@
+"""Pay a batch of vendors."""
+
+from data import bank
+
+
+@uses(MoveMoney, Net)
+@idempotent(key="batch.id")
+def pay_batch(batch: PaymentBatch) -> BankReceipt:
+    plan = PaymentPlan.from_batch(batch)
+    with deadline(seconds=120):
+        return bank.send(plan)

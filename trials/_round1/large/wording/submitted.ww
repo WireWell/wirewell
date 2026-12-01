@@ -1,0 +1,11 @@
+"""Every sentence the Submitted screen shows."""
+
+from shared.cube import cu_ft
+
+NOT_SUBMITTED = "This survey hasn't been submitted yet."
+LOAD_FAILED = "The confirmation status didn't load. Check your signal and try again."
+NOT_EMAILED = "The survey is submitted, but the customer wasn't emailed. The office will follow up."
+
+
+def emailed(to: str, total: Volume) -> str:
+    return f"Submitted. We emailed {to} a confirmation for {cu_ft(total)}."

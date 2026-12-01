@@ -1,0 +1,15 @@
+about "The Submitted screen: shows whether the customer's confirmation went out."
+
+use Surveys, submit_survey, words.confirmation
+
+page Submitted(survey: Number)
+    layout: Detail
+
+    show Surveys.get(survey)
+        while loading:   placeholder 3 rows
+        if empty:        message words.no_survey
+        if it fails:     problem words.load_failed, with Retry
+        when ready:
+            status  IF(ready.confirmation_sent, words.sent, words.not_sent)
+
+    button words.resend does submit_survey(survey)

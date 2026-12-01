@@ -1,0 +1,13 @@
+{
+  "summary": "checked 13 modules, 18 functions, 4 tests",
+  "findings": [
+    {
+      "code": "EFFECT_UNDECLARED",
+      "path": "actions/submit_survey.ww",
+      "line": 5,
+      "message": "`submit_survey()` calls code that uses CustomerEmail but doesn't list them in `touches:`.",
+      "fix": "Add them to its `touches:` line.",
+      "label": "#UNDECLARED!"
+    }
+  ]
+}

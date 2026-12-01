@@ -1,0 +1,13 @@
+about "Pay a batch of vendors."
+
+use bank
+
+action pay_batch(batch: PaymentBatch)
+    touches: bank
+    only once per batch
+
+    let plan = PaymentPlan.from_batch(batch)
+    try for up to 2 minutes
+        bank.send(plan)
+    if it fails with BankRejected, Timeout
+        stop

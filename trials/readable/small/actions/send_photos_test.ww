@@ -1,0 +1,11 @@
+about "Checks for actions/send_photos."
+
+use send_photos, Photos, office_server
+
+check "a photo that fails to send stays on the device"
+    pretend Photos has 2 unsent photos for survey 7
+    pretend office_server fails once
+
+    send_photos(7)
+
+    expect COUNT(Photos where survey = 7 and sent = No) = 1

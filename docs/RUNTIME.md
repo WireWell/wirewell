@@ -1,0 +1,88 @@
+# Running WireWell
+
+`ww check` proves the rules hold in the code. The runtime runs the code, and **enforces the same rules again while it runs**, so a gap in the checker can't turn into a real payment or a test that posts real data.
+
+```
+ww test                         run the project's checks against stand-ins
+ww run send_photos 7            run one action
+ww show Summary 7               draw one page as text
+ww show Summary 7 --state empty     ...in any of its four states
+ww show Summary 7 --tap 1       press button [1], then draw the page again
+```
+
+Each command takes `--project <folder>` (`ww test` takes the folder directly); the default is the current folder.
+
+## Nothing runs with a known problem
+
+`ww run` and `ww show` first run `ww check`. If there are any findings, nothing runs. Then they look for `ask the owner "..."` questions; if any are open, nothing runs until the owner answers them in the code. `ww test` runs checks either way, so you can see which checks fail while fixing.
+
+## What each line does when it runs
+
+| Line | At run time |
+|---|---|
+| `touches: internet, money` | Recorded. Connector calls are where the guardrails act (below). |
+| `try for up to 30 seconds` | Connectors give up in time (`http` uses what's left as its timeout). Running over raises `Timeout`. |
+| `if it fails with Timeout, Offline` | Catches those problems by name. `anything` catches every problem, but never a guardrail. |
+| `only once per photo` | Once it finishes for that photo, running it again does nothing. Remembered in `.ww-data/once.json`, so it holds across runs. A failure isn't remembered, so it can be tried again. |
+| `one at a time per survey` | A second run for the same survey waits for the first. |
+| `ask a person to confirm plan` | Shows the plan and waits for a typed `yes`. A no stops the whole action, quietly. With no one at the keyboard, the answer is no. |
+| `tell the owner ...` | Printed, and kept in `.ww-data/owner.txt`. |
+| `ask the owner "..."` | Stops the program: the owner hasn't answered yet. |
+| `table Photos` | Records kept on the device in `.ww-data/tables/Photos.json`, replaced whole on each save so a file is never half-written. Each field's type is checked on every save. |
+| `Photos where sent = No` | The matching records, as a list worked out now. |
+| `COUNT(Photos)`, `for each p in Photos` | A whole table counts and loops as all its records. |
+| `18.5 inches` | A number with its unit. Inches add to feet (converted); `cubic feet × pounds per cubic foot` gives pounds; inches plus pounds is an error. |
+| `"Total: " & n` | Text as a spreadsheet shows it: `2` not `2.0`, `Yes` not `True`. Joining a missing value is an error, so check `is missing` first. |
+| `ROUND`, `SUM`, `IF`, ... | Spreadsheet functions. `ROUND` rounds halves away from zero, as spreadsheets do. |
+
+## Guardrails that hold while running
+
+These can't be caught by the program, not even with `anything`:
+
+- **Approval:** a connector that moves money or sends messages outside (`@uses(MoveMoney)`, `@uses(SendExternal)`) refuses unless, during this action, a person approved **one of the values being sent**. Approving one plan and sending another is refused.
+- **Breakers:** if the panel has the breaker OFF, a connector that does that thing refuses, even if someone runs the code without checking it first.
+- **Checks can't reach real systems:** during `ww test`, a connector or table without a `pretend` refuses (`This check reached the real bank.preview()`). So does `http`.
+
+## Checks
+
+```
+check "nothing is paid when the person says no"
+    pretend Payments is empty
+    pretend bank works
+    pretend the person says no
+
+    pay(25)
+
+    expect COUNT(Payments where sent = Yes) = 0
+```
+
+Each check starts fresh: empty stand-ins and nothing remembered. A failed `expect` says what it got: `Expected COUNT(...) = 1, but it was 2, not 1.`
+
+**Pretend phrases.** Anything else is an error that shows these examples. The runtime never guesses what a phrase means.
+
+| For | Write |
+|---|---|
+| A table | `pretend Photos has 2 unsent photos for survey 7` (a Yes/No field as a word, `un` in front for No; then `for`/`with` field and value pairs) · `has 1 photo with room "Hall" and survey 7` · `is empty` |
+| A connector | `works` · `fails once` · `fails 3 times` · `always fails` · `fails twice with Offline` · `is offline` · `returns "ok"` |
+| The person | `pretend the person approves` · `pretend the person says no` |
+
+A failing connector raises the first problem its `@errors(...)` lists, unless the phrase names one. A pretend connector that works gives back a placeholder; reading a field from it says to add `returns ...`.
+
+## Connectors and addresses
+
+Hand-written connectors use `http.get/post/put/patch/delete(path, body=...)`. The address is a decision for the owner, so it goes in the panel:
+
+```
+address office_server "https://office.example.com"
+```
+
+Without one, the program stops and asks the owner for it. Records sent as a body go as JSON fields. Errors map to problems: no answer is `Offline`, too slow is `Timeout`, 4xx is `Rejected`, 5xx is `Offline`.
+
+## Not built yet
+
+- **Screens:** pages draw as text (`ww show`). There's no phone or web renderer yet.
+- **Secrets:** connectors can't use API keys yet.
+- **Syncing:** each field's sync rule is applied by `Table.merge`, but nothing syncs with a server yet.
+- **Many devices:** `one at a time` and `only once` hold within one device's runs, not across devices.
+- **Python-syntax checks:** the Python-syntax examples' checks use made-up stand-in options (`photo_store.fake(unsent=2)`), so they don't run. Connector stand-ins take `fail_next=` and `returns=`.
+- **Clock:** `TODAY()` and `NOW()` aren't offered yet, because a formula that reads the clock isn't pure and the checker doesn't track that yet.

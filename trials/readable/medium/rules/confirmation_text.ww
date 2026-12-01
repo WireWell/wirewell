@@ -1,0 +1,4 @@
+about "Put the total cube into the confirmation email's sentence."
+
+formula confirmation_body(start: Text, cube: Number, finish: Text) as Text
+    = start & cube & finish

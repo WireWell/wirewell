@@ -1,0 +1,25 @@
+about "Submit a survey, then email the customer a confirmation with its total cube."
+
+use Surveys, office_server, cube_text, words.confirmation
+
+action submit_survey(survey: Number)
+    touches: internet, device storage, database, customer email
+    one at a time per survey
+    only once per survey
+
+    update Surveys set submitted = Yes where id = survey
+    send_confirmation(survey)
+
+
+action send_confirmation(survey: Number)
+    touches: internet, device storage, database, customer email
+    only once per survey
+
+    let s = Surveys.get(survey)
+    try for up to 60 seconds
+        let receipt = office_server.send_customer_email(address: s.customer_email, subject: words.email_subject, body: words.email_body & cube_text(s.cubic_feet))
+    if it fails with Timeout, Offline
+        update Surveys set confirmation = words.status_waiting where id = survey
+        stop                          -- the survey stays submitted; the confirmation is kept to send again
+
+    update Surveys set confirmation = words.status_sent where id = survey

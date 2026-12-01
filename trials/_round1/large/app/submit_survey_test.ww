@@ -1,0 +1,38 @@
+"""Tests for app/submit_survey: the customer is emailed the survey's total cube."""
+
+from app.submit_survey import submit
+from data import mailer, survey_store
+from domain.submission import Emailed, Item, NotEmailed, Survey
+
+SOFA = Item(name="Sofa", cube=60 * ft3, count=1)
+BOX = Item(name="Medium box", cube=3.5 * ft3, count=101)
+
+
+def _survey(email: str | None) -> Survey:
+    return Survey(id=7, customer_email=email, items=[SOFA, BOX])
+
+
+def test_submitting_emails_the_customer_the_total_cube():
+    outbox = mailer.fake()
+    with fakes(survey_store=survey_store.fake(surveys=[_survey("sam@example.com")]), mailer=outbox):
+        result = submit(7)
+    assert isinstance(result, Emailed)
+    assert result.to == "sam@example.com"
+    assert len(outbox.sent) == 1
+    assert "413.5 cu ft" in outbox.sent[0].body
+
+
+def test_a_failed_email_is_recorded_and_the_survey_stays_submitted():
+    store = survey_store.fake(surveys=[_survey("sam@example.com")])
+    with fakes(survey_store=store, mailer=mailer.fake(fail_next=1)):
+        result = submit(7)
+    assert isinstance(result, NotEmailed)
+    assert store.confirmations[7] == result
+
+
+def test_no_email_is_sent_when_the_customer_has_no_address():
+    outbox = mailer.fake()
+    with fakes(survey_store=survey_store.fake(surveys=[_survey("  ")]), mailer=outbox):
+        result = submit(7)
+    assert isinstance(result, NotEmailed)
+    assert outbox.sent == []

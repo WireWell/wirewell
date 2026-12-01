@@ -1,0 +1,23 @@
+"""Send a survey's photos to the office one at a time, keeping any that fail on the device."""
+
+from data import office_api, photo_store
+from domain.photos import Failed, Sent
+
+
+@serial_per("survey_id")
+@uses(Net, Disk, Write)
+@idempotent(key="survey_id")
+def send_all(survey_id: int) -> list[Sent | Failed]:
+    return [_send_one(p) for p in photo_store.unsent(survey_id, batch=1)]
+
+
+@uses(Net, Disk, Write)
+@idempotent(key="photo.id")
+def _send_one(photo: StoredPhoto) -> Sent | Failed:
+    try:
+        with deadline(seconds=60):
+            receipt = office_api.upload_photo(photo)
+    except (TimedOut, Offline, Rejected) as problem:
+        return Failed(photo.id, reason=str(problem))
+    photo_store.mark_sent(photo, receipt)
+    return Sent(photo.id)

@@ -1,0 +1,7 @@
+about "Everything the Summary screen says."
+
+words summary
+    no_items    = "No photos yet. Tap the camera to add one."
+    load_failed = "The summary didn't load. Check your signal and try again."
+    send        = "Send photos"
+    submit      = "Submit survey"

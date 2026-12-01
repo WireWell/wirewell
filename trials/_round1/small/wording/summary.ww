@@ -1,0 +1,4 @@
+"""Every sentence the Summary screen shows."""
+
+NO_PHOTOS = "No photos yet. Tap the camera to add one."
+LOAD_FAILED = "The summary didn't load. Check your signal and try again."

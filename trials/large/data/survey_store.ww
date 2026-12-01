@@ -1,0 +1,23 @@
+"""Surveys and their confirmation status, kept on the device."""
+
+from domain.submission import Emailed, NotEmailed, Survey
+
+
+@uses(Disk)
+def get(survey_id: int) -> Survey | None:
+    return disk.get("surveys", survey_id)
+
+
+@uses(Disk, Write)
+def mark_submitted(survey_id: int) -> None:
+    disk.update("surveys", survey_id, submitted=True)
+
+
+@uses(Disk, Write)
+def save_confirmation(result: Emailed | NotEmailed) -> None:
+    disk.put("confirmations", result.survey_id, result)
+
+
+@uses(Disk)
+def confirmation(survey_id: int) -> Emailed | NotEmailed | None:
+    return disk.get("confirmations", survey_id)

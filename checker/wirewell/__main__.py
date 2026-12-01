@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Command line: `python -m wirewell check|context|python|test|run|show ...`."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from wirewell import check, context
+from wirewell.findings import to_json, to_text
+from wirewell.project import ProjectError, compiled_python
+
+
+def main(argv: list[str] | None = None) -> int:
+    # Findings use ✗ and other non-ASCII marks; Windows consoles default to cp1252.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(prog="ww", description="WireWell prototype checker")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name, help_text in (("check", "check a project against the WireWell rules"),
+                            ("context", "print the project map for an AI")):
+        cmd = sub.add_parser(name, help=help_text)
+        cmd.add_argument("project", nargs="?", default=".", type=Path)
+        if name == "check":
+            cmd.add_argument("--json", action="store_true", help="machine-readable findings")
+    show = sub.add_parser("python", help="print the Python-syntax WireWell a readable sheet compiles to")
+    show.add_argument("sheet", type=Path)
+    test = sub.add_parser("test", help="run the project's checks")
+    test.add_argument("project", nargs="?", default=".", type=Path)
+    run = sub.add_parser("run", help="run one action, after the project passes inspection")
+    run.add_argument("action")
+    run.add_argument("values", nargs="*", help="the action's values: 7, 2.5, Yes, No or text")
+    run.add_argument("--project", default=".", type=Path)
+    screen = sub.add_parser("show", help="draw one page as text, after the project passes inspection")
+    screen.add_argument("page")
+    screen.add_argument("values", nargs="*")
+    screen.add_argument("--project", default=".", type=Path)
+    screen.add_argument("--state", choices=["loading", "empty", "failed", "ready"], help="show this state")
+    screen.add_argument("--tap", type=int, help="press this numbered button, then draw the page again")
+    args = parser.parse_args(argv)
+
+    if args.command in ("test", "run", "show"):
+        from wirewell.runtime.cli import main as run_main
+        return run_main(args)
+    try:
+        if args.command == "context":
+            print(context.render(args.project), end="")
+            return 0
+        if args.command == "python":
+            print(compiled_python(args.sheet), end="")
+            return 0
+        result = check.run(args.project)
+    except ProjectError as err:
+        print(f"✗ {err}", file=sys.stderr)
+        return 2
+    print(to_json(result.findings, result.summary) if args.json else to_text(result.findings, result.summary))
+    return 1 if result.findings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

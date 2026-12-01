@@ -1,0 +1,19 @@
+about "Checks for actions/submit_survey."
+
+use submit_survey, Surveys, office_server, words.confirmation
+
+check "a submitted survey emails the customer its cube"
+    pretend Surveys has survey 7 with 42 cubic feet and customer email "customer@example.com"
+    pretend office_server answers
+
+    submit_survey(7)
+
+    expect COUNT(Surveys where id = 7 and submitted = Yes and confirmation = words.status_sent) = 1
+
+check "an email that times out is kept as waiting"
+    pretend Surveys has survey 7 with 42 cubic feet and customer email "customer@example.com"
+    pretend office_server fails once with Timeout
+
+    submit_survey(7)
+
+    expect COUNT(Surveys where id = 7 and submitted = Yes and confirmation = words.status_waiting) = 1

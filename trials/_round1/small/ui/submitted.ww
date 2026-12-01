@@ -1,0 +1,21 @@
+"""The Submitted screen: the survey is in, and whether the confirmation email went out."""
+
+from app.submit_survey import submit_survey
+from domain.confirmation import ConfirmationNotSent, ConfirmationSent
+from wording import submitted as words
+
+
+@page(template=Detail)
+def submitted(survey_id: int, total_cube_ft3: float) -> View:
+    customer_email = unknown("Where is the customer's email address kept on a survey?")
+    match load(submit_survey, survey_id, customer_email, total_cube_ft3, words.CONFIRMATION_SUBJECT, words.CONFIRMATION_BODY):
+        case Loading():
+            return kit.skeleton(rows=2)
+        case Empty():
+            return kit.empty_state(words.NOTHING_SUBMITTED)
+        case Failed(problem):
+            return kit.error_state(words.SUBMIT_FAILED, retry=reload)
+        case Ready(ConfirmationSent()):
+            return kit.status_card(words.SUBMITTED_TITLE, words.CONFIRMATION_SENT)
+        case Ready(ConfirmationNotSent()):
+            return kit.status_card(words.SUBMITTED_TITLE, words.CONFIRMATION_NOT_SENT)

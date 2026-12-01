@@ -1,0 +1,10 @@
+about "Say a count with the right noun: 1 photo, 2 photos."
+
+formula count(n: Number, noun: Text) as Text
+    if n = 1
+        give back "1 " & noun
+    give back n & " " & noun & "s"
+
+
+formula ordinal(n: Number) as Text
+    = n & "th"

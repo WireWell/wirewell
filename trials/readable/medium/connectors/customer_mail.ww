@@ -1,0 +1,7 @@
+"""Send email to a customer. The only sheet that knows the mail service. Hand-written connector (Python syntax)."""
+
+
+@uses(CustomerEmail)
+@errors(Timeout, Offline, Rejected)
+def send(to: Text, subject: Text, body: Text) -> Receipt:
+    return unknown("Which mail service sends customer email, and what is its address and sign-in?")

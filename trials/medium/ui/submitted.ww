@@ -1,0 +1,26 @@
+"""The Submitted screen: whether the customer's confirmation email went out."""
+
+from app import submit_survey
+from domain.confirmation import ConfirmationFailed, ConfirmationSent
+from shared.cube import cu_ft
+from wording import submitted as words
+
+
+@page(template=Detail)
+def submitted(survey_id: int, customer_email: str, total_cube: float) -> View:
+    body = words.EMAIL_BODY.format(cube=cu_ft(total_cube))
+
+    def send_confirmation() -> None:
+        submit_survey.submit(survey_id, customer_email, words.EMAIL_SUBJECT, body)
+
+    match load(submit_survey.confirmation_status, survey_id):
+        case Loading():
+            return kit.skeleton(rows=3)
+        case Empty():
+            return kit.button(words.SEND, on_tap=send_confirmation)
+        case Failed(problem):
+            return kit.error_state(words.LOAD_FAILED, retry=reload)
+        case Ready(ConfirmationSent()):
+            return kit.status(words.SENT)
+        case Ready(ConfirmationFailed()):
+            return kit.error_state(words.NOT_SENT, retry=send_confirmation)

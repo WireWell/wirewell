@@ -1,0 +1,6 @@
+about "How many photos are still waiting, in words."
+
+use count
+
+formula waiting_text(n: Number) as Text
+    = count(n, "photo") & " waiting"

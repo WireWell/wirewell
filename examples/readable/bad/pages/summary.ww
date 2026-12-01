@@ -1,0 +1,10 @@
+about "The Summary screen for one survey."
+
+use Photos
+
+page Summary(survey: Number)
+    show Photos where survey = survey
+        while loading:   placeholder 6 rows
+        when ready:
+            text "Here are your photos"
+            photos ready

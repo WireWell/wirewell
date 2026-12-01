@@ -1,0 +1,7 @@
+"""Send payment files to the bank."""
+
+
+@uses(MoveMoney, Net)
+@errors(BankRejected, TimedOut)
+def send(plan: PaymentPlan) -> BankReceipt:
+    return sftp.put(plan.file)

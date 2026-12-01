@@ -1,0 +1,11 @@
+"""Photos kept on the device until the office confirms it has them."""
+
+
+@uses(Disk)
+def unsent(survey_id: int, batch: int) -> list[StoredPhoto]:
+    return disk.query("photos", survey_id=survey_id, sent=False, limit=batch)
+
+
+@uses(Disk, Write)
+def mark_sent(photo: StoredPhoto, receipt: Receipt) -> None:
+    disk.update("photos", photo.id, sent=True, receipt=receipt.id)

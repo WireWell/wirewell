@@ -1,0 +1,19 @@
+"""Tests for app/submit_survey: the confirmation carries the total cube, and a failed send is reported."""
+
+from app.submit_survey import submit_survey
+from data import mail
+from domain.confirmation import ConfirmationNotSent, ConfirmationSent
+
+
+def test_confirmation_carries_the_total_cube():
+    outbox = mail.fake()
+    with fakes(mail=outbox):
+        result = submit_survey(7, "customer@example.com", 412.5, "Your survey", "Total cube: {cube}.")
+    assert result == ConfirmationSent(7)
+    assert outbox.sent[0].body == "Total cube: 412.5 cu ft."
+
+
+def test_a_failed_send_is_reported_not_hidden():
+    with fakes(mail=mail.fake(fail_next=1)):
+        result = submit_survey(7, "customer@example.com", 412.5, "Your survey", "Total cube: {cube}.")
+    assert isinstance(result, ConfirmationNotSent)

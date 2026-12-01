@@ -1,0 +1,8 @@
+"""Send email to a customer. The only sheet that knows how customer email goes out. Hand-written connector (Python syntax)."""
+
+
+@uses(Net)
+@errors(Timeout, Offline, Rejected)
+@time_limit(seconds=30)
+def send(to: Text, subject: Text, body: Text) -> Receipt:
+    return unknown("Which email service sends customer email (and from which address)?")

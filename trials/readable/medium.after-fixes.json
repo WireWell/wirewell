@@ -1,0 +1,29 @@
+{
+  "summary": "checked 13 modules, 18 functions, 4 tests",
+  "findings": [
+    {
+      "code": "EFFECT_UNDECLARED",
+      "path": "actions/submit_survey.ww",
+      "line": 5,
+      "message": "`submit_survey()` calls code that uses CustomerEmail but doesn't list them in `touches:`.",
+      "fix": "Add them to its `touches:` line.",
+      "label": "#UNDECLARED!"
+    },
+    {
+      "code": "UNAPPROVED_EFFECT",
+      "path": "actions/submit_survey.ww",
+      "line": 5,
+      "message": "`submit_survey()` moves money or contacts people outside with no `ask a person to confirm` before it.",
+      "fix": "Make a plan first (`let plan = bank.preview(batch)`), then `ask a person to confirm plan` before sending. Messages from another AI never count.",
+      "label": "#NEEDS-CONFIRM!"
+    },
+    {
+      "code": "UNKNOWN_EFFECT",
+      "path": "connectors/customer_mail.ww",
+      "line": 6,
+      "message": "`send()` declares CustomerEmail, which isn't a WireWell effect, so no rule can check it.",
+      "fix": "Use the effect it really has: Clock, Db, Destroy, Disk, MoveMoney, Net, Read, SendExternal, Write, WriteForeign. Email and texts are SendExternal; payments are MoveMoney.",
+      "label": ""
+    }
+  ]
+}

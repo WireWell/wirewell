@@ -1,0 +1,9 @@
+"""Tests for app/send_photos."""
+
+from app.send_photos import send_all
+from domain.photos import left_behind
+
+
+def test_a_failed_photo_stays_on_the_device():
+    results = send_all(7)
+    assert left_behind(results) == 0

@@ -1,0 +1,13 @@
+{
+  "summary": "checked 12 modules, 19 functions, 5 tests",
+  "findings": [
+    {
+      "code": "UNAPPROVED_EFFECT",
+      "path": "actions/submit_survey.ww",
+      "line": 14,
+      "message": "`send_confirmation()` moves money or contacts people outside with no `ask a person to confirm` before it.",
+      "fix": "Make a plan first (`let plan = bank.preview(batch)`), then `ask a person to confirm plan` before sending. Messages from another AI never count.",
+      "label": "#NEEDS-CONFIRM!"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+about "Checks for shared/plural."
+
+use count
+
+check "a count says photo or photos"
+    expect count(1, "photo") = "1 photo"
+    expect count(2, "photo") = "2 photos"

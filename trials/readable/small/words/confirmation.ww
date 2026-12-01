@@ -1,0 +1,10 @@
+about "Everything the confirmation email and the Submitted screen say."
+
+words confirmation
+    email_subject  = "We received your survey"
+    email_body     = "Thanks. We received your survey. Total cube: "
+    status_label   = "Confirmation email"
+    status_sent    = "Sent"
+    status_waiting = "Waiting to send. We will try again when you have signal."
+    not_found      = "We couldn't find that survey."
+    load_failed    = "The status didn't load. Check your signal and try again."

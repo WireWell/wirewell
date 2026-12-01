@@ -1,0 +1,19 @@
+about "Checks for actions/submit_survey."
+
+use submit_survey, Surveys, customer_mail
+
+check "a confirmation that can't be sent leaves the survey submitted but unconfirmed"
+    pretend Surveys has 1 survey with id 7
+    pretend customer_mail fails once
+
+    submit_survey(7)
+
+    expect COUNT(Surveys where id = 7 and submitted = Yes and confirmation_sent = No) = 1
+
+check "a confirmation that sends is recorded"
+    pretend Surveys has 1 survey with id 8
+    pretend customer_mail works
+
+    submit_survey(8)
+
+    expect COUNT(Surveys where id = 8 and confirmation_sent = Yes) = 1

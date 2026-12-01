@@ -1,0 +1,12 @@
+"""Panel for the photo-sender example: layers and systems."""
+
+PROJECT = "photo-sender-example"
+
+LAYERS = {
+    "shared": [],
+    "domain": ["shared"],
+    "data": ["domain", "shared"],
+    "app": ["data", "domain", "shared"],
+    "wording": ["shared"],
+    "ui": ["app", "domain", "shared", "wording"],
+}

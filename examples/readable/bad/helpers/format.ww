@@ -1,0 +1,4 @@
+about "Formatting odds and ends."
+
+formula money(cents: Number) as Text
+    = TEXT(cents / 100, "$0.00")

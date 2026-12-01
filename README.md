@@ -1,0 +1,70 @@
+# WireWell
+
+**Built to code.** Real, working software for people who don't code, without the technical debt.
+
+WireWell is a programming language for people who direct AI to write their code. It's designed so that someone who knows spreadsheets or desktop databases, but has never coded, can:
+- read what the AI wrote, well enough to check it;
+- rely on the tool to enforce the developer discipline they don't know they need.
+
+That discipline includes:
+- shared helpers instead of copy-paste;
+- no circular references;
+- tests that never touch live data;
+- time limits on everything outside the app;
+- a person approving every payment and customer message;
+- drafts instead of editing the live app;
+- a protected **panel** where the owner switches dangerous capabilities on and off.
+
+> Status: **design, working checker, first runtime.** The checker reads the readable syntax (`docs/GRAMMAR.md` lists what works today) as well as the Python-syntax prototype, and enforces the same rules on both. The runtime (`docs/RUNTIME.md`) runs checks, actions and text previews of pages, and enforces the guardrails again while running. There's no phone or web screen renderer yet.
+
+## What's here
+
+| Path | What it is |
+|---|---|
+| `docs/SYNTAX.md` | **The language design (v3).** Spreadsheet-familiar syntax, the panel and breakers, API-first connectors, the review sheet, drafts. Start here. |
+| `docs/GRAMMAR.md` | The readable syntax as built: what each line means and what it compiles to |
+| `docs/RUNTIME.md` | Running programs: `ww test`, `ww run`, `ww show`, and the guardrails enforced while running |
+| `docs/RULEBOOK.md` | The 53 developer-discipline rules, each marked with how it's enforced and whether the prototype does it yet |
+| `docs/TRIALS.md` | Overnight fluency trial: can three AI models (small, medium and large) write WireWell from a one-page card? |
+| `docs/PROTOTYPE-CARD.md` | The one-page card an AI reads to write the Python-syntax prototype |
+| `checker/` | The checker (`ww check`, `ww context`, `ww python`) and the runtime (`ww test`, `ww run`, `ww show`). Reads readable and Python-syntax sheets. Python 3.12+, standard library only. |
+| `examples/good/` | A small project that passes every rule |
+| `examples/bad/` | The same project with one deliberate violation per rule |
+| `examples/readable/` | The same two projects written in the readable syntax |
+| `trials/` | What each AI model wrote in the fluency trial |
+
+## Try the checker
+
+```bash
+cd checker
+python3 -m wirewell check ../examples/readable/good   # the readable syntax: no problems found
+python3 -m wirewell check ../examples/readable/bad    # each problem labelled, e.g. #NO-TIME-LIMIT!
+python3 -m wirewell python ../examples/readable/good/actions/send_photos.ww   # what a sheet compiles to
+python3 -m wirewell check ../examples/good      # the Python-syntax prototype: no problems found
+python3 -m wirewell check ../examples/bad       # 17 problems, each with a plain-English fix
+python3 -m wirewell check ../examples/bad --json
+python3 -m wirewell context ../examples/good    # the project map an AI reads first
+python3 -m pytest -q
+```
+
+## Run a program
+
+```bash
+cd checker
+python3 -m wirewell test ../examples/readable/good                       # its checks, against stand-ins
+python3 -m wirewell show Summary 7 --project ../examples/readable/good --state empty   # one screen, as text
+```
+
+`ww run` and `ww show` refuse to start until the project passes `ww check`. See `docs/RUNTIME.md`.
+
+## Links
+
+- Website: [wirewell.org](https://wirewell.org)
+- Code: [github.com/WireWell/wirewell](https://github.com/WireWell/wirewell)
+- Contact: the form at [wirewell.org](https://wirewell.org/#updates) · Security reports: see [SECURITY.md](SECURITY.md)
+
+## Licence
+
+The code is licensed under the [Apache License 2.0](LICENSE). The name WireWell™ is a trademark of Windsor Holdings LLC (U.S. application Serial No. 50244384, pending) and isn't covered by the code licence; see [TRADEMARKS.md](TRADEMARKS.md).
+
+Copyright 2026 Windsor Holdings LLC.

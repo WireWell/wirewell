@@ -1,0 +1,31 @@
+about "Submit a survey and email the customer a confirmation with the survey's total cube."
+
+use Submissions, customer_mail, customer_email, total_cube, words.submitted
+
+formula confirmation_body(survey: Number) as Text
+    = words.email_intro & ROUND(total_cube(survey), 1) & words.cubic_feet
+
+
+action submit_survey(survey: Number)
+    touches: device storage, internet, customer email
+    only once per survey
+
+    add to Submissions (survey: survey)
+    send_confirmation(survey)
+
+
+action send_confirmation(survey: Number)
+    touches: device storage, internet, customer email
+    one at a time per survey
+    only once per survey
+
+    let body = confirmation_body(survey)
+    ask a person to confirm body
+
+    try for up to 30 seconds
+        let receipt = customer_mail.send(customer_email(survey), words.email_subject, body)
+    if it fails with Timeout, Offline, Rejected
+        update Submissions set confirmation_failed = Yes where survey = survey
+        stop                          -- the Submitted screen shows the failure and offers Send again
+
+    update Submissions set confirmation_sent = Yes, confirmation_failed = No where survey = survey

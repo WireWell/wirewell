@@ -1,0 +1,9 @@
+"""Every sentence the Submitted screen and the confirmation email show."""
+
+SUBMITTED_TITLE = "Survey submitted"
+CONFIRMATION_SUBJECT = "We have your survey"
+CONFIRMATION_BODY = "Thanks, we have your survey. Total cube: {cube}."
+CONFIRMATION_SENT = "We emailed you a confirmation."
+CONFIRMATION_NOT_SENT = "Your survey is saved, but the confirmation email didn't send."
+NOTHING_SUBMITTED = "Nothing has been submitted yet."
+SUBMIT_FAILED = "The survey didn't submit. Check your signal and try again."

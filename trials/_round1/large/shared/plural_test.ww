@@ -1,0 +1,8 @@
+"""Tests for shared/plural."""
+
+from shared.plural import count
+
+
+def test_count_singular_and_plural():
+    assert count(1, "photo") == "1 photo"
+    assert count(2, "photo") == "2 photos"

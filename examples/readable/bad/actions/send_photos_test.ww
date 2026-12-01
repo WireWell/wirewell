@@ -1,0 +1,7 @@
+about "Checks for actions/send_photos."
+
+use send_photos, Photos
+
+check "a photo that fails to send stays on the device"
+    send_photos(7)
+    expect COUNT(Photos where survey = 7 and sent = No) = 0

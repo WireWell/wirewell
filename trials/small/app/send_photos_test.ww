@@ -1,0 +1,11 @@
+"""Tests for app/send_photos: a failed photo stays on the device."""
+
+from app.send_photos import send_all
+from data import office_api, photo_store
+from domain.photos import left_behind
+
+
+def test_a_failed_photo_stays_on_the_device():
+    with fakes(photo_store=photo_store.fake(unsent=2), office_api=office_api.fake(fail_next=1)):
+        results = send_all(7)
+    assert left_behind(results) == 1

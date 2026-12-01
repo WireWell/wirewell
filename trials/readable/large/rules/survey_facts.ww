@@ -1,0 +1,7 @@
+about "Facts about a survey that the confirmation email needs: who the customer is and the total cube."
+
+formula customer_email(survey: Number) as Text
+    = ask the owner "Where is the customer's email address kept for a survey?"
+
+formula total_cube(survey: Number) as Number          -- in cubic feet
+    = ask the owner "How is a survey's total cube worked out, and where are the item cubes kept?"

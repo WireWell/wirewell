@@ -1,0 +1,23 @@
+from dataclasses import dataclass
+
+from app.send_photos import send_all
+
+
+@dataclass(frozen=True)
+class Sent:
+    photo_id: int
+
+
+@dataclass(frozen=True)
+class Failed:
+    photo_id: int
+    reason: str
+
+
+def left_behind(results: list[Sent | Failed]) -> int:
+    return sum(1 for r in results if isinstance(r, Failed))
+
+
+@uses(Net)
+def latest_count(survey_id: int) -> int:
+    return len(send_all(survey_id))

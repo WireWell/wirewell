@@ -1,0 +1,22 @@
+about "Send a survey's photos to the office one at a time, keeping any that fail."
+
+use Photos, office_server
+
+action send_photos(survey: Number)
+    touches: internet, device storage
+    one at a time per survey
+
+    for each photo in Photos where survey = survey and sent = No
+        send_one(photo)
+
+
+action send_one(photo: Photo)
+    touches: internet, device storage
+    only once per photo
+
+    try for up to 60 seconds
+        let receipt = office_server.upload(photo)
+    if it fails with Timeout, Offline
+        stop                          -- the photo stays on the device; nothing is lost
+
+    update Photos set sent = Yes where id = photo.id

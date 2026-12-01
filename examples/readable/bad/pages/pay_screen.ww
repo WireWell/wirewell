@@ -1,0 +1,11 @@
+about "The Pay screen: pays the batch and shows the result."
+
+use pay_batch, words.summary
+
+page PayScreen(batch: Number)
+    show pay_batch(batch)
+        while loading:   placeholder 2 rows
+        if empty:        message words.no_items
+        if it fails:     problem words.load_failed, with Retry
+        when ready:
+            status_card words.send, ready.id

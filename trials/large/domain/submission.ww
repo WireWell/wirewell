@@ -1,0 +1,40 @@
+"""A submitted survey's total cube, and whether the customer was emailed a confirmation."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Item:
+    name: str
+    cube: Volume
+    count: int
+
+
+@dataclass(frozen=True)
+class Survey:
+    id: int
+    customer_email: str | None
+    items: list[Item]
+
+
+@dataclass(frozen=True)
+class Emailed:
+    survey_id: int
+    to: str
+    total: Volume
+    receipt_id: str
+
+
+@dataclass(frozen=True)
+class NotEmailed:
+    survey_id: int
+    total: Volume
+    reason: str
+
+
+def total_cube(items: list[Item]) -> Volume:
+    return sum((i.cube * i.count for i in items), 0 * ft3)
+
+
+def has_email(survey: Survey) -> bool:
+    return survey.customer_email is not None and survey.customer_email.strip() != ""

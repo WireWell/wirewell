@@ -1,0 +1,8 @@
+about "Surveys: one row per job, with the customer who gets the confirmation and the total cube."
+
+table Surveys
+    id: AutoNumber
+    customer_email: Text
+    cubic_feet: Number                  -- total cube; where it is measured is not decided yet
+    submitted: Yes/No = No
+    confirmation: Text                  -- the confirmation email's status, as a word from words.confirmation

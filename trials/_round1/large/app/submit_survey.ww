@@ -1,0 +1,41 @@
+"""Submit a finished survey and email the customer a confirmation with its total cube."""
+
+from data import mailer, survey_store
+from domain.submission import Emailed, NotEmailed, has_email, total_cube
+from wording import confirmation_email as email_words
+
+
+@serial_per("survey_id")
+@uses(Disk, Write, Net, SendExternal)
+@idempotent(key="survey_id")
+@errors(NotFound)
+def submit(survey_id: int) -> Emailed | NotEmailed:
+    survey = survey_store.get(survey_id)
+    if survey is None:
+        raise NotFound(survey_id)
+    survey_store.mark_submitted(survey_id)
+    total = total_cube(survey.items)
+    if not has_email(survey) or survey.customer_email is None:
+        result = NotEmailed(survey_id, total=total, reason="no customer email on file")
+        survey_store.save_confirmation(result)
+        return result
+    plan = mailer.preview(
+        to=survey.customer_email,
+        subject=email_words.SUBJECT,
+        body=email_words.body(total),
+    )
+    approve(plan)
+    try:
+        with deadline(seconds=30):
+            receipt = mailer.send(plan)
+    except (TimedOut, Offline, Rejected) as problem:
+        result = NotEmailed(survey_id, total=total, reason=str(problem))
+    else:
+        result = Emailed(survey_id, to=plan.to, total=total, receipt_id=receipt.id)
+    survey_store.save_confirmation(result)
+    return result
+
+
+@uses(Disk)
+def confirmation(survey_id: int) -> Emailed | NotEmailed | None:
+    return survey_store.confirmation(survey_id)

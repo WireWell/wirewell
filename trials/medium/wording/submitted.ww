@@ -1,0 +1,8 @@
+"""Every sentence the Submitted screen and its confirmation email show."""
+
+SEND = "Send the confirmation email to the customer."
+LOAD_FAILED = "The confirmation didn't load. Check your signal and try again."
+SENT = "Survey submitted. The customer has been emailed a confirmation."
+NOT_SENT = "Survey submitted, but the confirmation email did not go out. Try again."
+EMAIL_SUBJECT = "Your move survey is complete"
+EMAIL_BODY = "Thanks for your time. Your survey is complete and the total cube is {cube}."

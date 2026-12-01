@@ -1,0 +1,7 @@
+"""Send payment files to the bank. Hand-written connector (Python syntax)."""
+
+
+@uses(MoveMoney, Net)
+@errors(BankRejected, Timeout)
+def send(plan: PaymentPlan) -> BankReceipt:
+    return sftp.put(plan.file)

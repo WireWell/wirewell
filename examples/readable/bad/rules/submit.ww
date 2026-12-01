@@ -1,0 +1,7 @@
+about "What the surveyor is told after Submit."
+
+formula left_behind_text(left: Number) as Text
+    if left <= 0
+        give back blank
+    let photos = IF(left = 1, "1 photo", left & " photos")
+    give back "Your survey reached the office, but " & photos & " did not. They are still on this device."

@@ -1,0 +1,8 @@
+about "Surveys kept on the device, with who to confirm to and whether the confirmation went out."
+
+table Surveys
+    id: AutoNumber
+    customer_email: Text
+    total_cube: Number                  -- cubic feet; ask the owner how this is worked out (see actions/submit_survey)
+    submitted: Yes/No = No
+    confirmation_sent: Yes/No = No

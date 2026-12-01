@@ -1,0 +1,11 @@
+about "Everything the Submitted screen and the confirmation email say."
+
+words confirmation
+    subject      = "Your survey has been submitted"
+    body_start   = "Thank you. Your survey has been submitted. Total cube: "
+    body_end     = " cubic feet."
+    sent         = "A confirmation email has been sent to the customer."
+    not_sent     = "The confirmation email has not been sent yet."
+    load_failed  = "The confirmation status didn't load. Check your signal and try again."
+    no_survey    = "We couldn't find that survey."
+    resend       = "Send confirmation again"

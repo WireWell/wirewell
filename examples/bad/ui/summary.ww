@@ -1,0 +1,12 @@
+"""The Summary screen: totals and photos for one survey."""
+
+from app import surveys
+
+
+@page(template=Detail)
+def summary(survey_id: int) -> View:
+    match load(surveys.get, survey_id):
+        case Loading():
+            return kit.skeleton(rows=6)
+        case Ready(s):
+            return kit.column(kit.text("Here are your photos"), kit.photo_grid(s.photos))

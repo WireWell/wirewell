@@ -1,0 +1,8 @@
+"""What the surveyor is told after Submit."""
+
+
+def left_behind_text(missing: int) -> str | None:
+    if missing <= 0:
+        return None
+    photos = "1 photo" if missing == 1 else f"{missing} photos"
+    return f"Your survey reached the office, but {photos} did not. They are still on this device."

@@ -1,0 +1,21 @@
+about "Checks for actions/submit_survey."
+
+use submit_survey, send_confirmation, Submissions, customer_mail
+
+check "submitting a survey emails the customer and records it"
+    pretend Submissions has 0 submissions for survey 7
+    pretend customer_mail works
+
+    submit_survey(7)
+
+    expect COUNT(Submissions where survey = 7 and confirmation_sent = Yes) = 1
+
+
+check "a confirmation that fails to send is recorded so it can be sent again"
+    pretend Submissions has 0 submissions for survey 7
+    pretend customer_mail fails once
+
+    submit_survey(7)
+
+    expect COUNT(Submissions where survey = 7 and confirmation_failed = Yes) = 1
+    expect COUNT(Submissions where survey = 7 and confirmation_sent = Yes) = 0

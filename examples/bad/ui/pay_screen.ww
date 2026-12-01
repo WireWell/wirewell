@@ -1,0 +1,17 @@
+"""The Pay screen: pays the batch and shows the result."""
+
+from app.pay import pay_batch
+from wording import summary as words
+
+
+@page(template=Detail)
+def pay_screen(batch_id: int) -> View:
+    match load(pay_batch, batch_id):
+        case Loading():
+            return kit.skeleton(rows=2)
+        case Empty():
+            return kit.empty_state(words.NO_PHOTOS)
+        case Failed(problem):
+            return kit.error_state(words.LOAD_FAILED, retry=reload)
+        case Ready(receipt):
+            return kit.status_card(words.NO_PHOTOS, receipt.id)

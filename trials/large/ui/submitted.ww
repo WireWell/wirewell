@@ -1,0 +1,20 @@
+"""The Submitted screen: whether the customer was emailed their survey confirmation."""
+
+from app import submit_survey
+from domain.submission import Emailed, NotEmailed
+from wording import submitted as words
+
+
+@page(template=Detail)
+def submitted(survey_id: int) -> View:
+    match load(submit_survey.confirmation, survey_id):
+        case Loading():
+            return kit.skeleton(rows=2)
+        case Empty():
+            return kit.empty_state(words.NOT_SUBMITTED)
+        case Failed(problem):
+            return kit.error_state(words.LOAD_FAILED, retry=reload)
+        case Ready(Emailed() as sent):
+            return kit.success_state(words.emailed(sent.to, sent.total))
+        case Ready(NotEmailed()):
+            return kit.warning_state(words.NOT_EMAILED)

@@ -1,0 +1,7 @@
+about "Submitted surveys and whether the customer's confirmation email went out."
+
+table Submissions
+    id: AutoNumber
+    survey: Number
+    confirmation_sent: Yes/No = No
+    confirmation_failed: Yes/No = No

@@ -1,0 +1,4 @@
+about "Say a total cube in cubic feet, rounded: 42 cubic feet."
+
+formula cube_text(cubic_feet: Number) as Text
+    = ROUND(cubic_feet, 0) & " cubic feet"

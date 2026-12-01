@@ -1,0 +1,6 @@
+"""Say a volume in cubic feet the way customers read it: 412.5 cu ft."""
+
+
+def cu_ft(volume: Volume) -> str:
+    """`cu_ft(412.5 * ft3)` -> "412.5 cu ft"."""
+    return f"{volume / ft3:.1f} cu ft"

@@ -1,0 +1,24 @@
+about "The Submitted screen: shows whether the customer's confirmation email went out."
+
+use Submissions, send_confirmation, words.submitted
+
+formula status_text(found: Submissions) as Text
+    if COUNT(found where confirmation_sent = Yes) > 0
+        give back words.confirmation_sent
+    otherwise if COUNT(found where confirmation_failed = Yes) > 0
+        give back words.confirmation_failed
+    otherwise
+        give back words.confirmation_waiting
+
+
+page Submitted(survey: Number)
+    layout: Detail
+
+    show Submissions where survey = survey
+        while loading:   placeholder 2 rows
+        if empty:        message words.not_submitted
+        if it fails:     problem words.loading_failed, with Retry
+        when ready:
+            message  status_text(ready)
+
+    button words.send_again does send_confirmation(survey)
