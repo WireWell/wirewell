@@ -1,7 +1,7 @@
 """Send a survey's photos to the office one at a time, keeping any that fail on the device."""
 
 from data import office_api, photo_store
-from domain.photos import Failed, Sent
+from domain.photos import Failed, Sent, StoredPhoto
 
 
 @serial_per("survey_id")

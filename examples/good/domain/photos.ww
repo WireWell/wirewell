@@ -1,6 +1,12 @@
-"""What a photo send produced: sent, or left on the device with the reason."""
+"""A photo kept on the device, and what sending it produced: sent, or left on the device with the reason."""
 
 from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class StoredPhoto:
+    id: int
+    survey_id: int
 
 
 @dataclass(frozen=True)

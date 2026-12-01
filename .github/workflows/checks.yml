@@ -28,9 +28,13 @@ jobs:
           python -m wirewell check ../examples/readable/good
           ! python -m wirewell check ../examples/bad
           ! python -m wirewell check ../examples/readable/bad
-      - name: The readable example's checks pass
+      - name: The examples' checks pass
         working-directory: checker
-        run: python -m wirewell test ../examples/readable/good
-      - name: The readable example's report says Ready
+        run: |
+          python -m wirewell test ../examples/good
+          python -m wirewell test ../examples/readable/good
+      - name: The examples' reports say Ready
         working-directory: checker
-        run: python -m wirewell report ../examples/readable/good
+        run: |
+          python -m wirewell report ../examples/good
+          python -m wirewell report ../examples/readable/good
