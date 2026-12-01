@@ -9,12 +9,13 @@ check can't reach a real system, and a breaker that's OFF stays off.
 from __future__ import annotations
 
 import contextvars
+import copy
 import functools
 import inspect
 import sys
 import time
 
-from wirewell.runtime.problems import BreakerOff, Declined, LiveData, NotApproved, Timeout, WrongValue
+from wirewell.runtime.problems import BreakerOff, Declined, LiveData, NotApproved, WrongValue
 from wirewell.runtime.session import APPROVED, current
 
 KNOWN = ("Net", "Db", "Read", "Disk", "Clock", "Write", "MoveMoney", "SendExternal", "WriteForeign", "Destroy")
@@ -27,6 +28,23 @@ WHAT = {"MoveMoney": "moves money", "SendExternal": "sends messages to people ou
 
 _DEPTH: contextvars.ContextVar[int] = contextvars.ContextVar("ww_depth", default=0)
 _DEADLINE: contextvars.ContextVar[float | None] = contextvars.ContextVar("ww_deadline", default=None)
+# Set when a call stops after a problem (or the person says no): `only once per` must not count it as done.
+_STOPPED: contextvars.ContextVar[list | None] = contextvars.ContextVar("ww_stopped", default=None)
+
+
+def _sealed(run, fn):
+    """Keep the real function out of reach: no `__wrapped__` back door around the guardrails."""
+    run.__signature__ = inspect.signature(fn)
+    run.__dict__.pop("__wrapped__", None)
+    return run
+
+
+def stopped_(problem=None):
+    """`stop` after `if it fails with`: the action ends here without having finished."""
+    holder = _STOPPED.get()
+    if holder is not None:
+        holder[0] = True
+    return None
 
 
 def connector_name(module: str) -> str:
@@ -50,14 +68,14 @@ def uses(*effects: str):
                 try:
                     return fn(*args, **kwargs)
                 except Declined:
-                    return None  # the person said no: the whole action stops, and that's not a failure
+                    return stopped_()  # the person said no: the whole action stops, and it didn't finish
                 finally:
                     APPROVED.reset(approved)
                     _DEPTH.reset(depth)
             return fn(*args, **kwargs)
 
         run.__ww_effects__ = declared
-        return run
+        return _sealed(run, fn)
 
     return mark
 
@@ -84,15 +102,27 @@ def _adapter_call(session, fn, wrapper, effects, args, kwargs):
 
 
 def _approved(args, kwargs) -> bool:
-    """True if one of the values being sent is a plan a person approved during this action."""
+    """True only if every value being sent equals a plan a person approved during this action, as it was when
+    they saw it. Approving "pay 5 dollars" doesn't cover a second value of 999999, and changing the plan after
+    approval doesn't either."""
     plans = APPROVED.get() or ()
+    if not plans:
+        return False
     sent = list(args) + list(kwargs.values())
-    return any(p is s or _same(p, s) for p in plans for s in sent)
+    return all(any(_same(p, s) for p in plans) for s in sent)
+
+
+def snapshot(plan):
+    """The plan exactly as the person saw it, so changing it afterwards can't change what was approved."""
+    try:
+        return copy.deepcopy(plan)
+    except Exception:  # noqa: BLE001 - a plan that can't be copied can't be shown and approved
+        raise NotApproved("This plan can't be shown to a person as it is. Make it a record, text or list.") from None
 
 
 def _same(a, b) -> bool:
     try:
-        return bool(a == b) and type(a) is type(b)
+        return type(a) is type(b) and bool(a == b)
     except Exception:  # noqa: BLE001 - a value that can't be compared isn't the approved one
         return False
 
@@ -101,9 +131,6 @@ def errors(*kinds):
     """`@errors(Timeout, Offline)`: what a connector can fail with. A pretend failure uses the first one."""
     def mark(fn):
         fn.__ww_errors__ = kinds
-        inner = getattr(fn, "__wrapped__", None)
-        if inner is not None:
-            inner.__ww_errors__ = kinds
         return fn
     return mark
 
@@ -115,12 +142,13 @@ def time_limit(seconds):
         def run(*args, **kwargs):
             with deadline(seconds=seconds):
                 return fn(*args, **kwargs)
-        return run
+        return _sealed(run, fn)
     return mark
 
 
 class deadline:  # noqa: N801 - it reads as a phrase in the compiled code: `with deadline(seconds=60):`
-    """`try for up to 60 seconds`. Connectors read `remaining()` to give up in time; overrunning raises Timeout."""
+    """`try for up to 60 seconds`. Connectors read `remaining()` and give up in time (`http` uses it as its
+    timeout). Work that finished is never turned into a Timeout afterwards: a retry could then repeat it."""
 
     def __init__(self, seconds):
         if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or seconds <= 0:
@@ -136,8 +164,6 @@ class deadline:  # noqa: N801 - it reads as a phrase in the compiled code: `with
 
     def __exit__(self, kind, error, tb):
         _DEADLINE.reset(self.token)
-        if kind is None and time.monotonic() > self.end:
-            raise Timeout(f"It took longer than its time limit of {self.seconds:g} seconds.")
         return False
 
 
@@ -186,10 +212,18 @@ def idempotent(key: str):
             with session.lock_for("once:" + ident):
                 if session.once.seen(ident):
                     return None
-                result = fn(*args, **kwargs)
-                session.once.mark(ident)  # only after it worked: a failure can be tried again
+                holder = [False]
+                token = _STOPPED.set(holder)
+                try:
+                    result = fn(*args, **kwargs)
+                finally:
+                    _STOPPED.reset(token)
+                if holder[0]:  # it stopped after a problem or a no: not done, so it can be tried again
+                    stopped_()
+                    return result
+                session.once.mark(ident)
                 return result
-        return run
+        return _sealed(run, fn)
     return mark
 
 
@@ -202,5 +236,5 @@ def serial_per(key: str):
             ident = f"{fn.__module__}.{fn.__qualname__}:{identity(_value_of(fn, key, args, kwargs))}"
             with session.lock_for("serial:" + ident):
                 return fn(*args, **kwargs)
-        return run
+        return _sealed(run, fn)
     return mark

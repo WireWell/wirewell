@@ -124,7 +124,10 @@ class Record:
         return hash((self._table, self._values.get("id")))
 
     def __ww_identity__(self) -> str:
-        return f"{self._table}#{self._values.get('id')}"
+        if self._values.get("id") is None:
+            raise WrongValue(f"`only once per` needs to tell {self._table} records apart, but they have no id. "
+                             "Add `id: AutoNumber` to the table, or use a field that names each record.")
+        return f"{self._table}#{self._values['id']}"
 
     def fields(self) -> dict:
         return dict(self._values)

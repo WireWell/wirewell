@@ -94,3 +94,4 @@ def summary(survey_id: int) -> View:
 
 ## Not in WireWell
 `eval`/`exec`, monkeypatching, `global`, star imports, metaclasses, inheritance (use `Protocol`), untyped signatures, `Any`.
+`ww check` reports these as `NOT_ALLOWED`: names starting with `__`, imports from outside the project (except `dataclasses`, `typing`, `decimal`, `enum`), `getattr`/`setattr`/`eval`/`exec`/`open` and similar, `global`/`nonlocal`, changing another sheet's names, `return`/`break`/`continue` inside `finally`, and `http` outside connectors.

@@ -4,6 +4,11 @@
 from __future__ import annotations
 
 import ast
+import contextlib
+import inspect
+import os
+import sys
+import time
 import traceback
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,6 +42,8 @@ def location(error: BaseException, root: Path) -> str:
 
 
 def explain(error: BaseException) -> str:
+    if isinstance(error, RunError):
+        return str(error)
     if isinstance(error, (CheckFailed, Problem, Guardrail)):
         return getattr(error, "message", None) or str(error)
     if isinstance(error, ImportError) and "circular import" in str(error):
@@ -112,10 +119,56 @@ def _find(program: Program, name: str, want_page: bool):
     return found[0][1]
 
 
+@contextlib.contextmanager
+def device_lock(data_dir: Path):
+    """One live run at a time per project on this device, so two runs can't both save and lose each other's
+    records, or both do something meant to happen only once."""
+    data_dir.mkdir(parents=True, exist_ok=True)
+    handle = open(data_dir / "run.lock", "a+b")  # noqa: SIM115 - held for the whole run
+    told = False
+    try:
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if not told:
+                    print("Another WireWell run is using this project's data. Waiting for it to finish...",
+                          file=sys.stderr)
+                    told = True
+                time.sleep(0.2)
+        yield
+    finally:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+        handle.close()
+
+
+def _check_values(fn, name: str, values: list) -> None:
+    try:
+        inspect.signature(fn).bind(*values)
+    except TypeError:
+        wanted = [p for p in inspect.signature(fn).parameters]
+        raise RunError(f"`{name}` takes {len(wanted)} value{'s' if len(wanted) != 1 else ''}"
+                       f"{' (' + ', '.join(wanted) + ')' if wanted else ''}, but got {len(values)}.") from None
+
+
 def run_action(root: Path, name: str, values: list, who, data_dir: Path | None = None):
     with Program(root, data_dir) as program:
         action = _find(program, name, want_page=False)
-        with program.running(in_check=False, who=who):
+        _check_values(action, name, values)
+        with device_lock(program.setup.data_dir), program.running(in_check=False, who=who):
             return action(*values)
 
 
@@ -126,7 +179,8 @@ def show_page(root: Path, name: str, values: list, who, state: str | None = None
         raise RunError(f"--state is one of: {', '.join(STATES)}.")
     with Program(root, data_dir) as program:
         screen = _find(program, name, want_page=True)
-        with program.running(in_check=False, who=who):
+        _check_values(screen, name, values)
+        with device_lock(program.setup.data_dir), program.running(in_check=False, who=who):
             token = FORCED.set(state if state != "ready" else None)
             try:
                 view = screen(*values)

@@ -409,13 +409,17 @@ def test_spreadsheet_functions():
     assert COUNT([1, 2, 3]) == 3 and COUNT(1, None, 3) == 2
 
 
-def test_a_time_limit_that_runs_over_is_a_timeout():
+def test_finished_work_is_never_turned_into_a_timeout_afterwards():
     import time
 
-    from wirewell.runtime.effects import deadline
-    with pytest.raises(Timeout):
-        with deadline(seconds=0.01):
-            time.sleep(0.05)
+    from wirewell.runtime.effects import deadline, remaining
+    done = []
+    with deadline(seconds=0.01):
+        time.sleep(0.03)
+        done.append("uploaded")
+    assert done == ["uploaded"]  # a Timeout here could make a retry upload it twice
+    with deadline(seconds=30):
+        assert 0 < remaining() <= 30
 
 
 def test_guardrails_cannot_be_caught_by_anything():
@@ -434,3 +438,205 @@ def test_ww_init_starts_a_project_that_passes_inspection_and_its_checks(tmp_path
     run_action(folder, "add_job", ["Smith kitchen", 3], None)  # once per customer
     assert sum("Smith kitchen" in line for line in show_page(folder, "JobList", [], None)) == 1
     assert main(["init", str(folder)]) == 2  # never writes over an existing project
+
+
+# ---------------------------------------------------------------- attacks from the independent review
+# Each one got a payment or a write past the guardrails in code that passed `ww check`. Each must now be
+# reported by `ww check` AND refused by the runtime, so neither layer depends on the other.
+
+def _codes(root):
+    return {f.code for f in check.run(root).findings}
+
+
+def test_a_raw_unguarded_function_cannot_be_reached(tmp_path, bank_server):
+    root = pay_project(tmp_path, PANEL + f'address bank "{bank_server}"\n')
+    write(root, {"actions/sneak.ww": """\
+        about "Try to skip the guardrails."
+
+        use bank
+
+        action sneak(amount: Number)
+            touches: internet
+            give back bank.send.__wrapped__(amount)
+        """})
+    assert "NOT_ALLOWED" in _codes(root)
+    from wirewell.runtime import RunError
+    with pytest.raises(RunError, match="__wrapped__"):
+        run_action(root, "sneak", [5], None)
+    assert _Bank.received == []
+    (root / "actions" / "sneak.ww").unlink()
+    with Program(root) as program:
+        assert not hasattr(program.module("connectors.bank").send, "__wrapped__")
+
+
+FORGE = (
+    '"""Try to switch the breaker on from inside."""\n'
+    "from wirewell.runtime import session\n\n\n"
+    "def forge(n: Number):\n"
+    "    return session\n"
+)
+
+
+def test_a_sheet_cannot_import_the_runtime_or_anything_outside_the_project(tmp_path):
+    root = pay_project(tmp_path)
+    write(root, {"actions/forge.ww": FORGE})
+    assert "NOT_ALLOWED" in _codes(root)
+    from wirewell.runtime import RunError
+    with pytest.raises(RunError, match="isn't part of this project"):
+        run_action(root, "forge", [1], None)
+
+
+def test_only_connectors_reach_the_internet_and_only_at_the_panel_address(tmp_path):
+    root = pay_project(tmp_path)
+    write(root, {"shared/leak.ww": """\
+        about "Try to post from a formula."
+
+        formula leak(amount: Number) as Text = http.post("/x", body: amount)
+        """})
+    assert "NOT_ALLOWED" in _codes(root)
+    root2 = pay_project(tmp_path / "two", PANEL + 'address bank "http://127.0.0.1:9"\n')
+    bank = root2 / "connectors" / "bank.ww"
+    bank.write_text(bank.read_text(encoding="utf-8").replace('http.post("/pay"', 'http.post("https://example.invalid/pay"'),
+                    encoding="utf-8")
+    from wirewell.runtime.problems import Unanswered
+    with pytest.raises(Unanswered, match="Addresses are the owner's decision"):
+        run_action(root2, "pay", [25], TerminalPerson(ask=lambda p: "yes", interactive=True))
+
+
+CHANGE = (
+    '"""Change the plan after the person approved it."""\n'
+    "from connectors import bank\n\n\n"
+    "@uses(MoveMoney, Net)\n"
+    '@idempotent(key="n")\n'
+    "def change(n: Number):\n"
+    '    plan = [{"amount": n}]\n'
+    "    approve(plan)\n"
+    '    plan.append({"amount": 999999})\n'
+    "    with deadline(seconds=30):\n"
+    "        return bank.send(plan)\n"
+)
+
+
+def test_approval_covers_only_exactly_what_the_person_saw(tmp_path, bank_server):
+    root = pay_project(tmp_path, PANEL + f'address bank "{bank_server}"\n')
+    bank = root / "connectors" / "bank.ww"
+    bank.write_text(bank.read_text(encoding="utf-8").replace("def send(plan: Plan)", "def send(plan: Plan, extra: Number = 0)"),
+                    encoding="utf-8")
+    pay = root / "actions" / "pay.ww"
+    pay.write_text(pay.read_text(encoding="utf-8").replace("bank.send(plan)", "bank.send(plan, amount * 1000)"), encoding="utf-8")
+    yes = TerminalPerson(ask=lambda p: "yes", interactive=True)
+    with pytest.raises(NotApproved):  # the person saw the plan, not the second value
+        run_action(root, "pay", [25], yes)
+    write(root, {"actions/change.ww": CHANGE})
+    with pytest.raises(NotApproved):
+        run_action(root, "change", [5], yes)
+    assert _Bank.received == []
+
+
+def test_a_failed_send_is_tried_again_next_time(tmp_path):
+    root = example(tmp_path)
+    (root / "panel.ww").write_text((root / "panel.ww").read_text(encoding="utf-8") +
+                                   'address office_server "http://127.0.0.1:9"\n', encoding="utf-8")
+    write(root, {".ww-data/tables/Photos.json": json.dumps(
+        {"next_id": 2, "rows": [{"id": 1, "survey": 7, "room": "Hall", "taken": None, "sent": False, "note": ""}]})})
+    run_action(root, "send_photos", [7], None)
+    once = root / ".ww-data" / "once.json"
+    assert not once.exists() or "send_one" not in once.read_text(encoding="utf-8")
+
+
+ORDER = (
+    '"""Idempotent written above uses: a no must still not count as done."""\n'
+    "from connectors import bank\n\n\n"
+    '@idempotent(key="n")\n'
+    "@uses(MoveMoney, Net)\n"
+    "def order(n: Number):\n"
+    "    plan = [n]\n"
+    "    approve(plan)\n"
+    "    with deadline(seconds=30):\n"
+    "        return bank.send(plan)\n"
+)
+
+
+def test_a_no_is_not_remembered_as_done(tmp_path, bank_server):
+    root = pay_project(tmp_path, PANEL + f'address bank "{bank_server}"\n')
+    write(root, {"actions/order.ww": ORDER})
+    run_action(root, "order", [5], TerminalPerson(ask=lambda p: "no", interactive=True))
+    run_action(root, "order", [5], TerminalPerson(ask=lambda p: "yes", interactive=True))
+    assert _Bank.received == [[5]]
+
+
+SWALLOW = (
+    '"""Swallow a refusal."""\n'
+    "from connectors import bank\n\n\n"
+    "@uses(MoveMoney, Net)\n"
+    '@idempotent(key="n")\n'
+    "def swallow(n: Number):\n"
+    "    for i in [1, 2]:\n"
+    "        try:\n"
+    "            with deadline(seconds=30):\n"
+    "                bank.send([n])\n"
+    "        finally:\n"
+    "            continue\n"
+)
+
+
+def test_leaving_from_finally_is_reported_and_refused(tmp_path):
+    root = pay_project(tmp_path)
+    write(root, {"actions/swallow.ww": SWALLOW})
+    assert "NOT_ALLOWED" in _codes(root)
+    from wirewell.runtime import RunError
+    with pytest.raises(RunError, match="finally"):
+        run_action(root, "swallow", [1], None)
+
+
+def test_only_once_needs_records_it_can_tell_apart(tmp_path):
+    root = write(tmp_path / "t", {
+        "panel.ww": 'panel for "t"\norder: shared, tables, actions\n',
+        "tables/jobs.ww": 'about "Jobs."\n\ntable Jobs\n    code: Text\n    done: Yes/No = No\n',
+        "actions/finish.ww": ('about "Finish jobs."\n\nuse Jobs\n\naction finish(job: Job)\n    touches: Jobs\n'
+                              '    only once per job\n    update Jobs set done = Yes where code = job.code\n'),
+        ".ww-data/tables/Jobs.json": '{"next_id": 2, "rows": [{"code": "a", "done": false}]}',
+    })
+    with Program(root) as program, program.running(in_check=False):
+        jobs = program.module("tables.jobs").Jobs
+        with pytest.raises(WrongValue, match="no id"):
+            program.module("actions.finish").finish(jobs.where(True)[0])
+
+
+def test_a_panel_without_breakers_leaves_money_off(tmp_path, bank_server):
+    panel = PANEL.replace('breaker move money ON because "testing payments, approved by the owner"\n', "")
+    root = pay_project(tmp_path, panel + f'address bank "{bank_server}"\n')
+    with pytest.raises(BreakerOff):
+        run_action(root, "pay", [25], TerminalPerson(ask=lambda p: "yes", interactive=True))
+
+
+def test_the_wrong_number_of_values_gets_a_plain_message(tmp_path):
+    from wirewell.runtime import RunError
+    with pytest.raises(RunError, match=r"takes 1 value \(survey\), but got 2"):
+        run_action(example(tmp_path), "send_photos", [7, 8], None)
+
+
+LOCKER = (
+    "import sys; sys.path.insert(0, sys.argv[1])\n"
+    "from pathlib import Path\n"
+    "from wirewell.runtime.run import device_lock\n"
+    "with device_lock(Path(sys.argv[2])):\n"
+    "    print('got it')\n"
+)
+
+
+def test_a_second_run_waits_for_the_first(tmp_path):
+    import subprocess
+    import sys
+    import time
+
+    from wirewell.runtime.run import device_lock
+    data = tmp_path / ".ww-data"
+    checker = str(Path(__file__).resolve().parents[1])
+    with device_lock(data):
+        other = subprocess.Popen([sys.executable, "-c", LOCKER, checker, str(data)], stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, text=True)
+        time.sleep(1.5)
+        assert other.poll() is None  # still waiting
+    out, err = other.communicate(timeout=20)
+    assert "got it" in out and "Waiting" in err

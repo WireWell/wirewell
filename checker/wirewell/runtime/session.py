@@ -13,7 +13,7 @@ from pathlib import Path
 from wirewell.runtime.problems import LiveData
 
 
-@dataclass
+@dataclass(frozen=True)
 class Setup:
     """A loaded project's facts the runtime needs: layer roles, breakers, addresses, where data lives."""
 
@@ -51,7 +51,7 @@ class OnceStore:
 
 def write_atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, path)
 

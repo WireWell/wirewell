@@ -268,7 +268,7 @@ def _try(line: Line, children: list[Line], fails, out: Emitter, where: str) -> N
     _nested(line, children, out, where)
     out.dedent()
     out.line(f"except ({', '.join(problems)},) as problem:", fline.number)
-    _nested(fline, fchildren, out, where)
+    _nested(fline, fchildren, out, where + " failed")  # `stop` here means it didn't finish (see _step)
 
 
 def _step(line: Line, children: list[Line], out: Emitter, where: str) -> None:
@@ -290,7 +290,8 @@ def _step(line: Line, children: list[Line], out: Emitter, where: str) -> None:
     elif cur.take("give", "back"):
         out.line(f"return {expression(cur)}", n)
     elif cur.take("stop"):
-        out.line("return None", n)
+        # Stopping after a problem isn't finishing: `only once per` must let it be tried again.
+        out.line("return stopped_(problem)" if where.endswith(" failed") else "return None", n)
     elif cur.take("skip"):
         out.line("continue", n)
     elif cur.take("ask", "a", "person", "to", "confirm"):
@@ -305,7 +306,7 @@ def _step(line: Line, children: list[Line], out: Emitter, where: str) -> None:
             cur.fail(f"List the fields in brackets: add to {table} (name: ..., tax_id: ...)")
         out.line(f"{table}.add({arguments(cur)})", n)
     elif cur.take("expect"):
-        if where != "check":
+        if where.split()[0] != "check":
             cur.fail("`expect` belongs in a `check`.")
         out.line(f"assert {expression(cur)}", n)
     elif cur.at("pretend"):

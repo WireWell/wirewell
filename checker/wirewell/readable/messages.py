@@ -31,6 +31,7 @@ READABLE: dict[str, tuple[str, str]] = {
     "RAW_WORDING": ("#WORDS!", "Put the sentence in a `words` sheet and use it, e.g. `message words.no_items`."),
     "UNKNOWN_EFFECT": ("#UNKNOWN-EFFECT!", "In a connector, use the effect it really has: SendExternal for email and texts, "
                                            "MoveMoney for payments, Net for other internet calls. In `touches:`, use the listed words."),
+    "NOT_ALLOWED": ("#NOT-ALLOWED!", "WireWell leaves this out so the rules can see everything the code does. Write it the plain way."),
     "BREAKER_OFF": ("#BREAKER-OFF!", "Ask the owner to switch the breaker on in the panel, with a reason, or remove the code that needs it."),
 }
 

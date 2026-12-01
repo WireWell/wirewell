@@ -33,6 +33,15 @@ class Pretended:
     def __repr__(self):
         return f"(what the pretend {self._name}() gave back)"
 
+    def __eq__(self, other):
+        return isinstance(other, Pretended) and other._name == self._name
+
+    def __hash__(self):
+        return hash(self._name)
+
+    def __deepcopy__(self, memo):
+        return self
+
 
 class ConnectorStandIn:
     """A pretend connector. Phrases: `fails once`, `fails 3 times`, `always fails`, `is offline`,
@@ -160,8 +169,9 @@ class Http:
 
     @staticmethod
     def _url(session, caller: str, path: str) -> str:
-        if re.match(r"https?://", path):
-            return path
+        if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", path) or path.startswith("//"):
+            raise Unanswered(f"{caller} used a full address ({path}). Addresses are the owner's decision: they go in "
+                             f'the panel (address {caller} "https://..."), and the connector uses a path like "/api/photos".')
         base = session.setup.addresses.get(caller)
         if not base:
             raise Unanswered(f"Where is {caller}? The owner adds its address to the panel: "
