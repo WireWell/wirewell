@@ -29,7 +29,19 @@ ww check                          # inspect it: no problems found
 ww test                           # run its checks
 ww run add_job "Smith kitchen" 3  # run an action
 ww show JobList                   # see a screen, as text
+ww report                         # one plain page for the owner: ready or not, and why
 ```
+
+### Using an AI coding agent
+
+The repo includes a skill that teaches an AI agent the WireWell loop: read the project map, write readable sheets, pass `ww check` and `ww test`, leave the owner's decisions alone, and finish with `ww report`. In Claude Code:
+
+```
+/plugin marketplace add WireWell/wirewell
+/plugin install wirewell@wirewell
+```
+
+For other agents, give them [`claude-plugin/skills/wirewell/SKILL.md`](claude-plugin/skills/wirewell/SKILL.md) to read.
 
 A WireWell sheet reads like this:
 
@@ -58,7 +70,8 @@ Leave out the time limit and `ww check` says `#NO-TIME-LIMIT!`, with the line an
 | `docs/RULEBOOK.md` | The 53 developer-discipline rules, each marked with how it's enforced and whether the prototype does it yet |
 | `docs/TRIALS.md` | Overnight fluency trial: can three AI models (small, medium and large) write WireWell from a one-page card? |
 | `docs/PROTOTYPE-CARD.md` | The one-page card an AI reads to write the Python-syntax prototype |
-| `checker/` | The checker (`ww check`, `ww context`, `ww python`) and the runtime (`ww test`, `ww run`, `ww show`). Reads readable and Python-syntax sheets. Python 3.12+, standard library only. |
+| `checker/` | The checker (`ww check`, `ww context`, `ww python`, `ww report`) and the runtime (`ww test`, `ww run`, `ww show`). Reads readable and Python-syntax sheets. Python 3.12+, standard library only. |
+| `claude-plugin/` | The WireWell skill for AI coding agents (installable as a Claude Code plugin) |
 | `examples/good/` | A small project that passes every rule |
 | `examples/bad/` | The same project with one deliberate violation per rule |
 | `examples/readable/` | The same two projects written in the readable syntax |

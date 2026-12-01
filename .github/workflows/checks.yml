@@ -33,3 +33,8 @@ jobs:
         run: |
           python -m wirewell test ../examples/good
           python -m wirewell test ../examples/readable/good
+      - name: The examples' reports say Ready
+        working-directory: checker
+        run: |
+          python -m wirewell report ../examples/good
+          python -m wirewell report ../examples/readable/good
