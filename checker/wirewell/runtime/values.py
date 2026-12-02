@@ -363,5 +363,10 @@ def CONCAT(*parts):
     return join_text(*parts)
 
 
+def LINES(*lines):
+    """Text over several lines, one value per line: `LINES("first line", "    an indented line")`."""
+    return "\n".join(join_text(line) for line in lines)
+
+
 FUNCTIONS = {f.__name__: f for f in (SUM, COUNT, AVERAGE, MIN, MAX, ROUND, ROUNDUP, ROUNDDOWN, ABS, IF, AND, OR, NOT,
-                                     LEN, UPPER, LOWER, PROPER, TRIM, LEFT, RIGHT, MID, CONCAT)}
+                                     LEN, UPPER, LOWER, PROPER, TRIM, LEFT, RIGHT, MID, CONCAT, LINES)}

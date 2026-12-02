@@ -13,7 +13,7 @@ from wirewell.readable.expr import Cursor, arguments, condition, expression, saf
 from wirewell.readable.lexer import Line, ReadableError, tokenize
 from wirewell.readable.vocab import ANYTHING, COUNT_WORDS, READ_ONLY_DROPS, RESERVED, SECONDS_PER, TABLE_READ, TABLE_WRITE, TOUCH_WORDS
 
-DECLARATIONS = ("formula", "action", "page", "words", "table", "check")
+DECLARATIONS = ("record", "formula", "action", "page", "words", "table", "check")
 
 
 class Resolver(Protocol):
@@ -148,14 +148,19 @@ def _header(line: Line, keyword: str) -> tuple[Cursor, str, str]:
 def _params(cur: Cursor) -> str:
     cur.expect("(", "Expected `(`.")
     params = []
+    defaulted = None
     while not cur.take(")"):
         pname = _new_name(cur, "Each input needs a name and a type, e.g. `survey: Survey`.")
         cur.expect(":", f"Give `{pname}` a type, e.g. `{pname}: Survey`.")
         words = []
-        while not cur.done() and not cur.at(",") and not cur.at(")"):
+        while not cur.done() and not cur.at(",") and not cur.at(")") and not cur.at("="):
             words.append(cur.peek().text)
             cur.pos += 1
-        params.append(f"{pname}: {_type(words)}")
+        default = f" = {expression(cur)}" if cur.take("=") else ""
+        if not default and defaulted:
+            cur.fail(f"`{pname}` has no starting value, but `{defaulted}` before it does. Put the inputs with a starting value last.")
+        defaulted = defaulted or (pname if default else None)
+        params.append(f"{pname}: {_type(words)}{default}")
         if not cur.take(","):
             cur.expect(")", "Close the inputs with `)`.")
             break
@@ -172,7 +177,12 @@ def _new_name(cur: Cursor, why: str) -> str:
 
 
 def _type(words: list[str]) -> str:
+    """`Text` -> Text, `List of Step` -> list[Step], anything else (`Yes/No`) stays as its words."""
     text = " ".join(words).replace(" / ", "/")
+    if text == "List":
+        return "list"
+    if text.startswith("List of "):
+        return f"list[{_type(text[len('List of '):].split())}]"
     return text if re.fullmatch(r"[A-Za-z_]\w*", text) else repr(text)
 
 
@@ -458,6 +468,44 @@ def _words(line: Line, body: list[Line], resolver: Resolver, out: Emitter) -> No
     out.dedent()
 
 
+def _record(line: Line, body: list[Line], resolver: Resolver, out: Emitter) -> None:
+    """`record Step` with typed fields under it: a value made of named parts, which can't be changed once made."""
+    cur = Cursor(line.tokens, line.number)
+    cur.take("record")
+    name = cur.name("Name the record, e.g. `record Step`.")
+    cur.end("the record's name")
+    if not body:
+        raise ReadableError(line.number, f"List the record's fields under it, e.g. `title: Text`.")
+    rows = []
+    defaulted = None
+    for row, children in _siblings(body):
+        if children:
+            raise ReadableError(children[0].number, "Nothing belongs indented under a field.")
+        rcur = Cursor(row.tokens, row.number)
+        field = _new_name(rcur, "Each line is a field: `title: Text`.")
+        rcur.expect(":", f"Give `{field}` a type, e.g. `{field}: Text`.")
+        kind = []
+        while not rcur.done() and not rcur.at("="):
+            kind.append(rcur.peek().text)
+            rcur.pos += 1
+        if not kind:
+            rcur.fail(f"Give `{field}` a type, e.g. `{field}: Text`.")
+        default = expression(rcur) if rcur.take("=") else None
+        rcur.end(f"the field `{field}`")
+        if default is None and defaulted:
+            raise ReadableError(row.number, f"`{field}` has no starting value, but `{defaulted}` above it does. "
+                                            "Put the fields with a starting value last.")
+        defaulted = defaulted or (field if default is not None else None)
+        rows.append((f"{field}: {_type(kind)}" + (f" = {default}" if default is not None else ""), row.number))
+    out.line("from dataclasses import dataclass", line.number)
+    out.line("@dataclass(frozen=True)", line.number)
+    out.line(f"class {name}:", line.number)
+    out.indent()
+    for text, number in rows:
+        out.line(text, number)
+    out.dedent()
+
+
 def _table(line: Line, body: list[Line], resolver: Resolver, out: Emitter) -> None:
     cur = Cursor(line.tokens, line.number)
     cur.take("table")
@@ -505,7 +553,7 @@ def _page(line: Line, body: list[Line], resolver: Resolver, out: Emitter) -> Non
     cur.end("the page's inputs")
     layout, show, buttons, extras = "Detail", None, [], []
     for row, children in _siblings(body):
-        if not row.starts_with("show"):
+        if not row.starts_with("show") and not _is_part(row):
             _no_children(children)
         if row.starts_with("layout", ":"):
             layout = safe_name(row.words()[2], row.number) if len(row.words()) == 3 else _fail(row, "Write `layout: Detail`.")
@@ -516,7 +564,7 @@ def _page(line: Line, body: list[Line], resolver: Resolver, out: Emitter) -> Non
         elif row.starts_with("button"):
             buttons.append(_button(row))
         else:
-            extras.append((_component(row), row.number))
+            extras.append((row, children))
     if show is None:
         raise ReadableError(line.number, "A page needs a `show` line saying what it loads, with its loading, empty, fails and ready parts.")
     out.line(f"@page(template={layout})", line.number)
@@ -567,10 +615,8 @@ def _show(row: Line, children: list[Line], buttons, extras, out: Emitter) -> Non
         parts = []
         inline = state_row.tokens[len(phrase):]
         if inline:
-            parts.append((_component(Line(state_row.number, state_row.indent, inline)), state_row.number))
-        for child, grand in _siblings(state_children):
-            _no_children(grand)
-            parts.append((_component(child), child.number))
+            parts.append((Line(state_row.number, state_row.indent, inline), []))
+        parts += list(_siblings(state_children))
         if case == "Ready(ready)":
             parts += extras + buttons
         if not parts:
@@ -578,36 +624,71 @@ def _show(row: Line, children: list[Line], buttons, extras, out: Emitter) -> Non
         out.line(f"case {case}:", state_row.number)
         out.indent()
         if len(parts) == 1:
-            out.line(f"return {parts[0][0]}", parts[0][1])
+            _emit_part(parts[0], out, "return ", "")
         else:
             out.line("return kit.column(", state_row.number)
             out.indent()
-            for text, n in parts:
-                out.line(f"{text},", n)
+            for part in parts:
+                _emit_part(part, out, "", ",")
             out.dedent()
             out.line(")", state_row.number)
         out.dedent()
     out.dedent()
 
 
-def _component(row: Line) -> str:
-    """`number words.cube, total_cube(survey)` -> `kit.number(words.cube, total_cube(survey))`."""
+def _is_part(row: Line) -> bool:
+    return not (row.starts_with("layout") or row.starts_with("button"))
+
+
+def _emit_part(part, out: Emitter, before: str, after: str) -> None:
+    """One kit part. Parts indented under it are handed to it as a list, after its other values:
+
+        section "how", words.how_title          ->  kit.section('how', words.how_title, [
+            steps ready.steps                   ->      kit.steps(ready.steps),
+                                                ->  ])
+    """
+    if isinstance(part[0], str):  # a button, already compiled
+        out.line(f"{before}{part[0]}{after}", part[1])
+        return
+    row, children = part
+    kind, positional, named = _component(row)
+    if not children:
+        out.line(f"{before}kit.{kind}({', '.join(positional + named)}){after}", row.number)
+        return
+    out.line(f"{before}kit.{kind}({''.join(a + ', ' for a in positional)}[", row.number)
+    out.indent()
+    for child in _siblings(children):
+        _emit_part(child, out, "", ",")
+    out.dedent()
+    out.line(f"]{''.join(', ' + a for a in named)}){after}", row.number)
+
+
+def _component(row: Line) -> tuple[str, list[str], list[str]]:
+    """`number words.cube, total_cube(survey)` -> ("number", ["words.cube", "total_cube(survey)"], []).
+
+    Named values (`sunken: Yes`), `with Retry` and counts (`6 rows`) come back separately, since they go last."""
     cur = Cursor(row.tokens, row.number)
     kind = cur.name("Start with a kit part, e.g. `message words.no_items`.")
-    args = []
+    positional: list[str] = []
+    named: list[str] = []
     while not cur.done():
         tok, after = cur.peek(), cur.peek(1)
         if cur.take("with", "Retry"):
-            args.append("retry=reload")
+            named.append("retry=reload")
         elif tok.kind == "NUMBER" and after is not None and after.text in COUNT_WORDS and (cur.peek(2) is None or cur.peek(2).text == ","):
             cur.pos += 2
-            args.append(f"{after.text}={tok.text}")
+            named.append(f"{after.text}={tok.text}")
+        elif tok.kind == "NAME" and after is not None and after.text == ":":
+            cur.pos += 2
+            named.append(f"{safe_name(tok.text, row.number)}={expression(cur)}")
         else:
-            args.append(expression(cur))
+            if named:
+                cur.fail("Put named values (`name: value`) after the others.")
+            positional.append(expression(cur))
         if not cur.take(","):
             break
     cur.end(f"the `{kind}` part")
-    return f"kit.{kind}({', '.join(args)})"
+    return kind, positional, named
 
 
 def _button(row: Line) -> tuple[str, int]:
@@ -664,12 +745,12 @@ def _check(line: Line, body: list[Line], resolver: Resolver, out: Emitter) -> No
 
 PERSON_ANSWERS = ("approves", "says yes", "says no", "refuses")
 
-COMPILERS = {"formula": _formula, "action": _action, "page": _page, "words": _words, "table": _table, "check": _check}
+COMPILERS = {"record": _record, "formula": _formula, "action": _action, "page": _page, "words": _words, "table": _table, "check": _check}
 
 
 def exported_names(text: str) -> dict[str, str]:
     """Names a sheet offers to others, without compiling it: {name: kind}."""
     names = {}
-    for match in re.finditer(r"^(formula|action|page|table|words)\s+([A-Za-z_]\w*)", text, flags=re.M):
+    for match in re.finditer(r"^(record|formula|action|page|table|words)\s+([A-Za-z_]\w*)", text, flags=re.M):
         names[match.group(2)] = match.group(1)
     return names

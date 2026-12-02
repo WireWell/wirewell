@@ -302,6 +302,10 @@ def test_readable_sheets_are_told_apart_from_python_ones():
     ('about "A."\n\naction class()\n    stop\n', "`class` can't be used as a name"),
     ('about "A."\n\naction go()\n    let x = lambda\n', "`lambda` can't be used as a name"),
     ('about "A."\n\naction go()\n    let x = 6 . rows\n', "isn't a number"),
+    ('about "A."\n\nrecord Step\n', "List the record's fields"),
+    ('about "A."\n\nrecord Step\n    shown: Yes/No = Yes\n    title: Text\n', "Put the fields with a starting value last"),
+    ('about "A."\n\nformula f() as List = [1, 2\n', "never closed"),
+    ('about "A."\n\nformula f() as List = [1 2]\n', "Separate the values in a list with commas"),
 ])
 def test_mistakes_are_explained_with_their_line(tmp_path, sheet, message):
     text = error_of(tmp_path, sheet)
@@ -525,3 +529,127 @@ def test_trial_a_made_up_effect_name_is_reported(tmp_path):
     root = make(tmp_path, {"connectors/mail.ww": mail})
     (finding,) = [f for f in check.run(root).findings if f.code == "UNKNOWN_EFFECT"]
     assert "CustomerEmail" in finding.message
+
+
+# --- records, lists, text over several lines, and parts inside parts --------
+
+SHAPES = """\
+about "The shapes the page shows."
+
+record Note
+    line: Number
+    text: Text
+
+record Sample
+    code: Text
+    notes: List of Note
+    shown: Yes/No = Yes
+"""
+
+SITE_PANEL = 'panel for "site"\norder: domain, words, kit, ui\n'
+
+
+def test_a_record_is_a_value_made_of_named_parts(tmp_path):
+    root = make(tmp_path, {"domain/shapes.ww": SHAPES}, panel=SITE_PANEL)
+    py = python_of(root, "domain/shapes.ww")
+    assert "@dataclass(frozen=True)\nclass Note:\n    line: Number\n    text: Text" in py
+    assert "notes: list[Note]" in py and "shown: 'Yes/No' = True" in py
+    assert found(root) == []
+
+
+def test_lists_and_text_over_several_lines(tmp_path):
+    root = make(tmp_path, {"domain/shapes.ww": SHAPES, "words/home.ww": """\
+        about "Every sentence the home page shows."
+
+        use Note, Sample
+
+        words home
+            lead = ("WireWell lets you build software "
+                & "by telling an AI what you want.")
+            points = [
+                "One thing.",
+                "Another thing.",
+            ]
+            sample = Sample(LINES(
+                "action send_one(photo: Photo)",
+                "    touches: internet",
+            ), [Note(2, "Says what it touches")])
+        """}, panel=SITE_PANEL)
+    py = python_of(root, "words/home.ww")
+    assert "points = ['One thing.', 'Another thing.']" in py
+    assert "join_text('WireWell lets you build software ', 'by telling an AI what you want.')" in py
+    assert "LINES('action send_one(photo: Photo)', '    touches: internet')" in py
+    assert found(root) == []
+    from wirewell.runtime.values import LINES
+    assert LINES("a", "    b") == "a\n    b"
+
+
+def test_parts_indented_under_a_part_are_handed_to_it(tmp_path):
+    root = make(tmp_path, {"domain/shapes.ww": SHAPES, "words/home.ww": """\
+        about "Words."
+
+        words home
+            title = "Built to code."
+            empty = "Nothing to show yet."
+            failed = "That didn't load."
+        """, "kit/parts.ww": """\
+        about "Parts."
+
+        formula section(anchor: Text, title: Text, body: List of View, sunken: Yes/No = No) as View
+            = View("section", anchor: anchor, title: title, body: body, sunken: sunken)
+        """, "ui/home.ww": """\
+        about "Home."
+
+        use words.home
+
+        page home()
+            layout: Landing
+            show words.title
+                while loading:   skeleton 8 rows
+                if empty:        message words.empty
+                if it fails:     message words.failed, with Retry
+                when ready:
+                    section "how", ready, sunken: Yes
+                        paragraphs ready
+                        section "inner", ready
+                            code ready
+        """}, panel=SITE_PANEL)
+    py = python_of(root, "ui/home.ww")
+    assert """            return kit.section('how', ready, [
+                kit.paragraphs(ready),
+                kit.section('inner', ready, [
+                    kit.code(ready),
+                ]),
+            ], sunken=True)""" in py
+    assert found(root) == []
+
+
+def test_named_values_in_a_part_go_last(tmp_path):
+    root = make(tmp_path, {"pages/p.ww": """\
+        about "A page."
+
+        page p()
+            show 1
+                while loading:   skeleton 2 rows
+                if empty:        message 1
+                if it fails:     message 1
+                when ready:      section sunken: Yes, ready
+        """})
+    with pytest.raises(ProjectError, match="Put named values"):
+        check.run(root)
+
+
+def test_an_input_can_have_a_starting_value(tmp_path):
+    root = make(tmp_path, {"shared/label.ww": """\
+        about "Labels."
+
+        formula label(n: Number, noun: Text = "photo") as Text = n & " " & noun
+        """})
+    assert "def label(n: Number, noun: Text = 'photo') -> Text:" in python_of(root, "shared/label.ww")
+    root2 = make(tmp_path / "two", {"shared/label.ww": """\
+        about "Labels."
+
+        formula label(noun: Text = "photo", n: Number) as Text = n & " " & noun
+        """})
+    with pytest.raises(ProjectError, match="Put the inputs with a starting value last"):
+        check.run(root2)

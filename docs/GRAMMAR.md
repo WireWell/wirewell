@@ -10,7 +10,7 @@ ww python actions/send_photos.ww
 
 ## Which syntax a file is written in
 
-A `.ww` file is **readable** when its first line (after any `--` notes) starts with `about`, `use`, `formula`, `action`, `page`, `words`, `table`, `check` or `panel`. Otherwise it's Python syntax. One project can mix both: hand-written connectors stay in Python, as the design says (§7.4).
+A `.ww` file is **readable** when its first line (after any `--` notes) starts with `about`, `use`, `record`, `formula`, `action`, `page`, `words`, `table`, `check` or `panel`. Otherwise it's Python syntax. One project can mix both: hand-written connectors stay in Python, as the design says (§7.4).
 
 ## The basics
 
@@ -31,6 +31,9 @@ A `.ww` file is **readable** when its first line (after any `--` notes) starts w
 | `f(a, b, name: c)` | Call a formula or action, with named values | `f(a, b, name=c)` |
 | `Photos where sent = No and room = "Hall"` | The records that match. Each condition starts with a field. Anything it calls runs straight away, so its effects count. `and`/`or`/`not` become `&`/`|`/`~` so the runtime can test each record | `Photos.where((row_.sent == False) & ...)` |
 | `ask the owner "Where is the email kept?"` | A question only a person can answer | `unknown("...")` |
+| `["Plan", "Build"]` | A list of values. Inside the brackets it may run over several lines, and may end with a comma | the same |
+| `("first part " & "second part")` | Any value inside `( )` or `[ ]` may continue on the next lines | the same |
+| `LINES("first line", "    second line")` | Text over several lines, one value per line (keeps leading spaces) | `LINES(...)` |
 | `SUM`, `IF`, `ROUND`, `COUNT`, ... | Spreadsheet functions, in capitals | calls by the same name |
 
 ## A sheet
@@ -47,6 +50,17 @@ use Photos, office_server, words.sending            -- what it uses from other s
   - or `words.<name>`, a set of words, which the sheet then calls `words`.
 - A name defined in two sheets is an error, never a guess. `use api FormService` reads the same as `use FormService`.
 
+## record: a value made of named parts
+
+```
+record Step
+    icon: Text
+    title: Text
+    done: Yes/No = No
+```
+
+Each field has a type and, optionally, a starting value after `=`; fields with a starting value go last. Make one with `Step("plan", "Plan")` or `Step(icon: "plan", title: "Plan", done: Yes)`, and read a part with `step.title`. A record can't be changed once it's made. Other sheets `use Step` like anything else. A type can be a list: `steps: List of Step`.
+
 ## formula: calculates, never changes anything
 
 ```
@@ -61,7 +75,7 @@ formula label(n: Number, noun: Text) as Text
         give back n & " " & noun & "s"
 ```
 
-The value can go after `=` on the same line, on the next line, or come from steps ending in `give back`. A formula declares no `touches:`, so calling anything that touches the outside world is reported.
+The value can go after `=` on the same line, on the next line, or come from steps ending in `give back`. An input can have a starting value, used when it's left out: `formula label(n: Number, noun: Text = "photo")`. Inputs with a starting value go last. A formula declares no `touches:`, so calling anything that touches the outside world is reported.
 
 ## action: does things, and says what it touches
 
@@ -133,6 +147,15 @@ page Summary(survey: Survey)
 
 - **The four states:** `show` loads one thing. Each state line names a kit part and its values: `placeholder 6 rows` becomes `kit.placeholder(rows=6)`, and `with Retry` adds a retry. A missing state is `#BLANK-SCREEN!`.
 - **The loaded value:** inside `when ready:`, the loaded value is called `ready`. `show` may also load a plain value (`show survey.totals`); anything it calls runs while the page shows, so it can't save, pay or send.
+- **Parts inside parts:** parts indented under a part are handed to it as a list, after its other values. Named values (`sunken: Yes`) go last.
+
+  ```
+  when ready:
+      section "how", words.how_title, sunken: Yes      -- kit.section('how', words.how_title, [
+          steps ready.steps                             --     kit.steps(ready.steps),
+          button_row                                    --     kit.button_row(),
+                                                        -- ], sunken=True)
+  ```
 - **Buttons:** `button ... does ...` runs its action only when tapped, never while the page shows. A page whose `show` runs an action that saves, pays or sends is `#CHANGES-ON-SHOW!`.
 
 ## check: a test that can only pretend
