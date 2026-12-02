@@ -445,7 +445,7 @@ For a system with no API description and no ODBC (a bank's SFTP, an old SOAP ser
 
 ## 8. How it runs
 
-WireWell compiles to ordinary Python, and later to web code for web and phone apps. That means:
+WireWell compiles to ordinary Python. Its pages show as phone and web screens through the same runtime (`ww serve`), so the guardrails live in one place. That means:
 - every Python library works through connectors, and API connectors are generated from the API's own description;
 - the guardrail checker runs on the compiled result, so every rule carries over (this part is built: `ww check` compiles readable sheets first, and `ww python` shows the result);
 - if WireWell ever went away, you'd keep readable Python.

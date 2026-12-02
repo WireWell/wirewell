@@ -619,6 +619,8 @@ def _show(row: Line, children: list[Line], buttons, extras, out: Emitter) -> Non
         parts += list(_siblings(state_children))
         if case == "Ready(ready)":
             parts += extras + buttons
+        elif case == "Empty()":
+            parts += buttons  # nothing loaded yet is when "Add" matters most
         if not parts:
             raise ReadableError(state_row.number, "Say what to show here, e.g. `message words.no_items`.")
         out.line(f"case {case}:", state_row.number)

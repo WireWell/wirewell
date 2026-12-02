@@ -15,7 +15,7 @@ That discipline includes:
 - drafts instead of editing the live app;
 - a protected **panel** where the owner switches dangerous capabilities on and off.
 
-> Status: **design, working checker, first runtime.** The checker reads the readable syntax (`docs/GRAMMAR.md` lists what works today) as well as the Python-syntax prototype, and enforces the same rules on both. The runtime (`docs/RUNTIME.md`) runs checks, actions and text previews of pages, and enforces the guardrails again while running. There's no phone or web screen renderer yet.
+> Status: **design, working checker, first runtime.** The checker reads the readable syntax (`docs/GRAMMAR.md` lists what works today) as well as the Python-syntax prototype, and enforces the same rules on both. The runtime (`docs/RUNTIME.md`) runs checks and actions, shows pages as phone and web screens (`ww serve`), and enforces the guardrails again while running. Screens can't take typed input yet.
 
 ## Get started
 
@@ -29,6 +29,7 @@ ww check                          # inspect it: no problems found
 ww test                           # run its checks
 ww run add_job "Smith kitchen" 3  # run an action
 ww show JobList                   # see a screen, as text
+ww serve                          # open the screens in a browser
 ww report                         # one plain page for the owner: ready or not, and why
 ```
 
@@ -66,11 +67,11 @@ Leave out the time limit and `ww check` says `#NO-TIME-LIMIT!`, with the line an
 |---|---|
 | `docs/SYNTAX.md` | **The language design (v3).** Spreadsheet-familiar syntax, the panel and breakers, API-first connectors, the review sheet, drafts. Start here. |
 | `docs/GRAMMAR.md` | The readable syntax as built: what each line means and what it compiles to |
-| `docs/RUNTIME.md` | Running programs: `ww test`, `ww run`, `ww show`, and the guardrails enforced while running |
+| `docs/RUNTIME.md` | Running programs: `ww test`, `ww run`, `ww show`, `ww serve`, and the guardrails enforced while running |
 | `docs/RULEBOOK.md` | The 53 developer-discipline rules, each marked with how it's enforced and whether the prototype does it yet |
 | `docs/TRIALS.md` | Overnight fluency trial: can three AI models (small, medium and large) write WireWell from a one-page card? |
 | `docs/PROTOTYPE-CARD.md` | The one-page card an AI reads to write the Python-syntax prototype |
-| `checker/` | The checker (`ww check`, `ww context`, `ww python`, `ww report`) and the runtime (`ww test`, `ww run`, `ww show`). Reads readable and Python-syntax sheets. Python 3.12+, standard library only. |
+| `checker/` | The checker (`ww check`, `ww context`, `ww python`, `ww report`) and the runtime (`ww test`, `ww run`, `ww show`, `ww serve`). Reads readable and Python-syntax sheets. Python 3.12+, standard library only. |
 | `claude-plugin/` | The WireWell skill for AI coding agents (installable as a Claude Code plugin) |
 | `examples/good/` | A small project that passes every rule |
 | `examples/bad/` | The same project with one deliberate violation per rule |
@@ -99,7 +100,7 @@ python3 -m wirewell test ../examples/readable/good                       # its c
 python3 -m wirewell show Summary 7 --project ../examples/readable/good --state empty   # one screen, as text
 ```
 
-`ww run` and `ww show` refuse to start until the project passes `ww check`. See `docs/RUNTIME.md`.
+`ww run`, `ww show` and `ww serve` refuse to start until the project passes `ww check`. See `docs/RUNTIME.md`.
 
 ## Links
 

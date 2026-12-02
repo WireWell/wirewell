@@ -296,7 +296,10 @@ def test_every_state_of_a_page_can_be_shown(tmp_path):
     root = example(tmp_path)
     lines = {s: show_page(root, "Summary", [7], None, state=s) for s in ("loading", "empty", "failed")}
     assert "placeholder  (rows: 6)" in lines["loading"][1]
-    assert "No photos yet" in lines["empty"][1]
+    empty, others = " | ".join(lines["empty"]), " | ".join(lines["loading"] + lines["failed"])
+    assert "No photos yet" in empty
+    assert "[1] Send photos" in empty  # page buttons show when nothing has loaded, too
+    assert "Send photos" not in others
     assert "didn't load" in lines["failed"][1] and "with Retry" in lines["failed"][1]
 
 

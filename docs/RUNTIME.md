@@ -9,13 +9,15 @@ ww run send_photos 7            run one action
 ww show Summary 7               draw one page as text
 ww show Summary 7 --state empty     ...in any of its four states
 ww show Summary 7 --tap 1       press button [1], then draw the page again
+ww serve                        open the pages as phone and web screens
+ww serve --phone                ...and let phones on the same Wi-Fi open them too
 ```
 
-Each command takes `--project <folder>` (`ww test` and `ww report` take the folder directly); the default is the current folder.
+Each command takes `--project <folder>` (`ww test`, `ww report` and `ww serve` take the folder directly); the default is the current folder.
 
 ## Nothing runs with a known problem
 
-`ww run` and `ww show` first run `ww check`. If there are any findings, nothing runs. Then they look for `ask the owner "..."` questions; if any are open, nothing runs until the owner answers them in the code. `ww test` runs checks either way, so you can see which checks fail while fixing.
+`ww run`, `ww show` and `ww serve` first run `ww check`. If there are any findings, nothing runs. Then they look for `ask the owner "..."` questions; if any are open, nothing runs until the owner answers them in the code. `ww test` runs checks either way, so you can see which checks fail while fixing.
 
 ## The owner's report
 
@@ -29,6 +31,19 @@ Each command takes `--project <folder>` (`ww test` and `ww report` take the fold
 - **Questions for the owner:** each `ask the owner` still open.
 
 It exits with 0 when ready and 1 when not. Paste it into a pull request so the change carries its own evidence.
+
+## Phone and web screens
+
+`ww serve` opens the project's pages in a browser, drawn for a phone first: one column, big buttons, readable without zooming. On a wider screen the same page gets more room and lists spread into a grid. It runs in the same runtime as `ww run`, so every guardrail still holds:
+
+- **Inspection first:** nothing shows until the project passes `ww check` with every `ask the owner` answered. When a sheet changes, it's inspected again before the next page shows.
+- **Taps:** a button runs its action only when tapped, and only if the screen still shows that same button. If the page changed first, nothing runs and the new screen shows.
+- **Asking a person:** `ask a person to confirm plan` shows the exact plan, field by field, with **Yes, go ahead** and **No**. Only an answer to that question counts. With no answer within ten minutes, the answer is no.
+- **One at a time:** one action runs at a time. While it waits for a yes, pages say they're busy rather than run alongside it.
+- **Who can use it:** the address `ww serve` prints has a key in it, made fresh each run. Without the key, nothing shows. Taps and answers sent from other websites are ignored. It listens only on this computer unless you add `--phone`. Then anyone on the same Wi-Fi with the address can use the screens while it runs, so share it only with people who may. Anyone who can use your computer, including an AI agent running there, can open that address too.
+- **Previews:** **Phone and web, every state** on the first screen shows a page in all four states, at phone and web sizes, with buttons off. Add `?state=empty` (or `loading`, `failed`) to a page's address to see one state.
+
+Phones open the screens in their browser. Adding one to the home screen gives it an icon and a full-screen window. These screens need the computer running `ww serve` to be on: there's no app-store app yet.
 
 ## What each line does when it runs
 
@@ -96,7 +111,7 @@ Without one, the program stops and asks the owner for it. Records sent as a body
 
 ## Not built yet
 
-- **Screens:** pages draw as text (`ww show`). There's no phone or web renderer yet.
+- **Screens:** pages show records, numbers, messages and buttons. There are no text boxes yet, so a screen can't take typed input, and a button can't belong to one row of a list. There's no app-store app: phones use `ww serve` in their browser.
 - **Secrets:** connectors can't use API keys yet.
 - **Syncing:** each field's sync rule is applied by `Table.merge`, but nothing syncs with a server yet.
 - **Many devices:** `one at a time` and `only once` hold across runs on one device, not across devices.

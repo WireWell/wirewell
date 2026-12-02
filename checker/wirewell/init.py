@@ -120,6 +120,7 @@ Try these from inside that folder:
   ww run add_job "Smith kitchen" 3
   ww show JobList                see the screen with that job on it
   ww show JobList --state empty  ...or any of its four states
+  ww serve                       open it as a phone and web screen
 
 Before your AI writes anything, have it read the output of `ww context`.
 """

@@ -123,6 +123,13 @@ class Record:
     def __hash__(self):
         return hash((self._table, self._values.get("id")))
 
+    def __reduce__(self):  # copying a record (to snapshot an approved plan) makes a new one, never edits this one
+        return (Record, (self._table, self._values))
+
+    def __deepcopy__(self, memo):
+        import copy
+        return Record(self._table, copy.deepcopy(self._values, memo))
+
     def __ww_identity__(self) -> str:
         if self._values.get("id") is None:
             raise WrongValue(f"`only once per` needs to tell {self._table} records apart, but they have no id. "
