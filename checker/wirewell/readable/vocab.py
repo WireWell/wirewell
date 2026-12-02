@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 # A sheet starts with one of these (after any notes). A Python-syntax sheet starts with a docstring instead.
-SHEET_STARTS = frozenset({"about", "use", "formula", "action", "page", "words", "table", "check", "panel", "let"})
+SHEET_STARTS = frozenset({"about", "use", "record", "formula", "action", "page", "words", "table", "check", "panel", "let"})
 
 # Words that may follow a number as its unit: `18.5 inches`, `7 pounds per cubic foot`, `60 seconds`.
 UNIT_WORDS = frozenset({

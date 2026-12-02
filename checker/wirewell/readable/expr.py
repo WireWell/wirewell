@@ -210,6 +210,8 @@ def _primary(cur: Cursor) -> str:
     if tok.kind == "STRING":
         cur.pos += 1
         return repr(tok.text)
+    if tok.text == "[":
+        return _list(cur)
     if tok.text == "(":
         cur.pos += 1
         inner = expression(cur)
@@ -238,6 +240,20 @@ def _primary(cur: Cursor) -> str:
             cur.fail(f"`{tok.text} {after.text}` isn't a value. Write just `{after.text}`, or name it: `{tok.text}_id: {after.text}`.")
         return tok.text
     cur.fail(f"`{tok.text}` can't start a value.")
+
+
+def _list(cur: Cursor) -> str:
+    """`["a", "b", "c"]`: a list of values. It may run over several lines, and may end with a comma."""
+    cur.expect("[", "Expected `[`.")
+    items: list[str] = []
+    while not cur.take("]"):
+        if cur.done():
+            cur.fail("This `[` needs a closing `]`.")
+        items.append(expression(cur))
+        if not cur.take(","):
+            cur.expect("]", "Separate the values in a list with commas and close it with `]`.")
+            break
+    return f"[{', '.join(items)}]"
 
 
 def _unit(cur: Cursor) -> str:

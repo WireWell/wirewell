@@ -1,6 +1,6 @@
 {
   "name": "wirewell",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Write WireWell code the way the language expects: read the project map, write readable sheets, pass ww check and ww test, and hand the owner a plain report.",
   "author": {
     "name": "WireWell",

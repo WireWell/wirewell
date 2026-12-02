@@ -677,3 +677,37 @@ def test_the_report_does_not_run_checks_on_a_project_that_fails_inspection(tmp_p
     from wirewell.report import build
     page = build(example(tmp_path, "bad"))
     assert not page.ready and "Not run: nothing runs until the project passes inspection." in page.text
+
+
+# ---------------------------------------------------------------- records and lists, running
+
+def test_records_lists_and_lines_work_when_running(tmp_path):
+    root = write(tmp_path / "r", {
+        "panel.ww": 'panel for "r"\norder: shared\n',
+        "shared/steps.ww": """\
+            about "Steps, and how to count them."
+
+            record Step
+                title: Text
+                done: Yes/No = No
+
+            formula steps() as List of Step = [Step("Plan"), Step("Build", done: Yes)]
+
+            formula left() as Number = COUNT(steps()) - 1
+
+            formula code() as Text = LINES("first", "    second")
+            """,
+        "shared/steps_test.ww": """\
+            about "Checks for steps."
+
+            use steps, left, code
+
+            check "a record keeps its parts"
+                expect steps()[1].title = "Build"
+                expect steps()[0].done = No
+                expect left() = 1
+                expect code() = "first" & LINES("", "    second")
+            """,
+    })
+    results = run_checks(root)
+    assert results and all(r.passed for r in results), [(r.name, r.message) for r in results]

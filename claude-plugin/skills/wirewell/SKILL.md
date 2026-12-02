@@ -77,9 +77,13 @@ action send_one(photo: Photo)
 - **Saving, paying or sending** needs `only once per <thing>`, so a retry can't do it twice.
 - **Tables:** `Photos where sent = No and room = "Hall"`, `update Photos set ... where ...` (`where` is
   required), `add to Photos (field: value)`.
+- **Records and lists:** `record Step` with typed fields (`title: Text`, `steps: List of Step`); make one with
+  `Step("Plan")`. Lists are `["a", "b"]`. Text over several lines is `LINES("first", "    second")`. Anything inside
+  `( )` or `[ ]` may continue on the next lines.
 - **Words:** every sentence a person reads lives in a `words` sheet. Pages use `words.<name>` (`#WORDS!`).
 - **Pages:** `show` loads one thing and handles all four states: `while loading:`, `if empty:`, `if it fails:`,
-  `when ready:`. Buttons use `does`, and a page never saves, pays or sends while it shows.
+  `when ready:`. Parts indented under a part are handed to it as a list. Buttons use `does`, and a page never
+  saves, pays or sends while it shows.
 - **Checks:**
 
   ```

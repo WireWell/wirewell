@@ -18,7 +18,7 @@ READABLE_FIRST_LINE = re.compile(
     r'(about|check)\s+"'                                  # about "..."   check "..."
     r'|use\s+[A-Za-z_]'                                   # use Photos, ...
     r'|(formula|action|page)\s+[A-Za-z_]\w*\s*(\(|as\b|=|$)'  # formula name(...)   action go()
-    r'|(words|table)\s+[A-Za-z_]\w*\s*$'                 # words summary   table Photos
+    r'|(words|table|record)\s+[A-Za-z_]\w*\s*$'          # words summary   table Photos   record Step
     r'|let\s+[A-Za-z_]\w*\s*='                            # let tax_rate = 0.07
     r'|panel\s+for\s+"'                                  # panel for "..."
 )
