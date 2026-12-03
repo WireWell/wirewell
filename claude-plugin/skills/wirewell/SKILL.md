@@ -83,7 +83,7 @@ action send_one(photo: Photo)
 - **Words:** every sentence a person reads lives in a `words` sheet. Pages use `words.<name>` (`#WORDS!`).
 - **Pages:** `show` loads one thing and handles all four states: `while loading:`, `if empty:`, `if it fails:`,
   `when ready:`. Parts indented under a part are handed to it as a list. Buttons use `does`, and a page never
-  saves, pays or sends while it shows.
+  saves, pays or sends while it shows. `ww serve` shows the pages as phone and web screens for the owner to try.
 - **Checks:**
 
   ```

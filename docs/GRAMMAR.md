@@ -156,7 +156,7 @@ page Summary(survey: Survey)
           button_row                                    --     kit.button_row(),
                                                         -- ], sunken=True)
   ```
-- **Buttons:** `button ... does ...` runs its action only when tapped, never while the page shows. A page whose `show` runs an action that saves, pays or sends is `#CHANGES-ON-SHOW!`.
+- **Buttons:** `button ... does ...` runs its action only when tapped, never while the page shows. Buttons show with the ready state, and with the empty one too, since an empty list is when "Add" matters most. A page whose `show` runs an action that saves, pays or sends is `#CHANGES-ON-SHOW!`.
 
 ## check: a test that can only pretend
 
@@ -226,4 +226,4 @@ A connector function can carry its own time limit with `@time_limit(seconds=30)`
 - **Units:** the checker doesn't catch adding inches to pounds yet. The runtime refuses it when it runs.
 - **Line numbers on continued lines:** a problem inside a value that spans several lines (inside brackets) is reported at the line where the value starts.
 - **Ask, don't guess:** `ww run` refuses while an `ask the owner` question is open; publishing doesn't exist yet.
-- **Running it:** see `docs/RUNTIME.md` for `ww test`, `ww run` and `ww show`, and what isn't built yet.
+- **Running it:** see `docs/RUNTIME.md` for `ww test`, `ww run`, `ww show` and `ww serve`, and what isn't built yet.

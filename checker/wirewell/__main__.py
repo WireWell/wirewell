@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Command line: `python -m wirewell check|context|python|init|test|report|run|show ...`."""
+"""Command line: `python -m wirewell check|context|python|init|test|report|run|show|serve ...`."""
 
 from __future__ import annotations
 
@@ -45,6 +45,11 @@ def main(argv: list[str] | None = None) -> int:
     screen.add_argument("--project", default=".", type=Path)
     screen.add_argument("--state", choices=["loading", "empty", "failed", "ready"], help="show this state")
     screen.add_argument("--tap", type=int, help="press this numbered button, then draw the page again")
+    serve = sub.add_parser("serve", help="open the project's pages as phone and web screens, after it passes inspection")
+    serve.add_argument("project", nargs="?", default=".", type=Path)
+    serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument("--phone", action="store_true", help="let phones on the same Wi-Fi open the screens too")
+    serve.add_argument("--no-open", action="store_true", help="don't open a browser")
     args = parser.parse_args(argv)
 
     if args.command == "init":
@@ -67,6 +72,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.out:
             args.out.write_text(page.text, encoding="utf-8")
         return 0 if page.ready else 1
+    if args.command == "serve":
+        from wirewell.runtime.serve import serve as run_server
+        return run_server(args.project, port=args.port, phone=args.phone, open_browser=not args.no_open)
     if args.command in ("test", "run", "show"):
         from wirewell.runtime.cli import main as run_main
         return run_main(args)
