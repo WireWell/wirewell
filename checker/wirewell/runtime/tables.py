@@ -16,7 +16,7 @@ from pathlib import Path
 
 from wirewell.runtime.problems import LiveData, WrongValue
 from wirewell.runtime.session import current, write_atomic
-from wirewell.runtime.values import Quantity, as_text
+from wirewell.runtime.values import Money, Quantity, as_text
 
 # ---------------------------------------------------------------- conditions
 
@@ -151,6 +151,7 @@ def _word(value) -> str:
 # ---------------------------------------------------------------- types
 
 _YES_NO = {"Yes/No", "Yes or No", "Boolean"}
+_MONEY = {"Money", "Currency"}
 
 
 def _check_value(table: str, name: str, kind: str, value, tables: set[str]):
@@ -168,10 +169,18 @@ def _check_value(table: str, name: str, kind: str, value, tables: set[str]):
     if kind == "Number" or kind in tables:
         if isinstance(value, bool) or not isinstance(value, (int, float, Decimal, Quantity)):
             raise wrong("a number")
-    elif kind == "Money":
-        if isinstance(value, bool) or not isinstance(value, (int, Decimal)):
-            raise wrong("an exact amount of money (not a decimal like 0.1, which computers store inexactly)")
-        return Decimal(value)
+    elif kind in _MONEY:
+        if isinstance(value, bool) or not isinstance(value, (Money, int, float, Decimal)):
+            raise wrong("an amount of money")
+        try:
+            amount = Money(value)
+        except WrongValue as err:
+            raise WrongValue(f"{table}.{name} takes an exact amount of money: {err.message}") from None
+        if not amount.whole_cents():
+            shown = repr(value) if isinstance(value, float) else f"{amount.amount.normalize():f}"
+            raise WrongValue(f"{table}.{name} takes a whole number of cents, not {shown}. Round it first, and say "
+                             'how: ROUND(amount, 2, "halves to even").')
+        return amount
     elif kind == "Text":
         if not isinstance(value, str):
             raise wrong("text")
@@ -193,6 +202,8 @@ def _check_value(table: str, name: str, kind: str, value, tables: set[str]):
 def _to_json(value):
     if isinstance(value, (dt.date, dt.datetime)):
         return {"date": value.isoformat()}
+    if isinstance(value, Money):
+        return {"money": value.stored()}
     if isinstance(value, Decimal):
         return {"exact": str(value)}
     if isinstance(value, Quantity):
@@ -205,6 +216,8 @@ def _from_json(value):
         if "date" in value:
             text = value["date"]
             return dt.datetime.fromisoformat(text) if "T" in text else dt.date.fromisoformat(text)
+        if "money" in value:
+            return Money(Decimal(value["money"]))
         if "exact" in value:
             return Decimal(value["exact"])
         if "amount" in value:
@@ -271,11 +284,15 @@ class Table:
             return self._live
 
     def _known_tables(self) -> set[str]:
-        return {k for k in self.fields.values() if k[:1].isupper() and k not in ("AutoNumber", "Number", "Text", "Money",
+        return {k for k in self.fields.values() if k[:1].isupper() and k not in ("AutoNumber", "Number", "Text", "Money", "Currency",
                                                                                "Date", "Date and Time") and k not in _YES_NO}
 
     def _record(self, row: dict) -> Record:
-        return Record(self.name, {name: row.get(name) for name in self.fields})
+        values = {name: row.get(name) for name in self.fields}
+        for name, kind in self.fields.items():  # money saved before it had its own kind comes back as money
+            if kind in _MONEY and isinstance(values[name], Decimal):
+                values[name] = Money(values[name])
+        return Record(self.name, values)
 
     def _checked(self, values: dict, adding: bool) -> dict:
         tables = self._known_tables()

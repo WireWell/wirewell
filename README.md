@@ -67,7 +67,7 @@ Leave out the time limit and `ww check` says `#NO-TIME-LIMIT!`, with the line an
 |---|---|
 | `docs/SYNTAX.md` | **The language design (v3).** Spreadsheet-familiar syntax, the panel and breakers, API-first connectors, the review sheet, drafts. Start here. |
 | `docs/GRAMMAR.md` | The readable syntax as built: what each line means and what it compiles to |
-| `docs/RUNTIME.md` | Running programs: `ww test`, `ww run`, `ww show`, `ww serve`, and the guardrails enforced while running |
+| `docs/RUNTIME.md` | Running programs: `ww test`, `ww run`, `ww show`, `ww serve`, calling a project from Python, and the guardrails enforced while running |
 | `docs/RULEBOOK.md` | The 53 developer-discipline rules, each marked with how it's enforced and whether the prototype does it yet |
 | `docs/TRIALS.md` | Overnight fluency trial: can three AI models (small, medium and large) write WireWell from a one-page card? |
 | `docs/PROTOTYPE-CARD.md` | The one-page card an AI reads to write the Python-syntax prototype |

@@ -80,6 +80,11 @@ action send_one(photo: Photo)
 - **Records and lists:** `record Step` with typed fields (`title: Text`, `steps: List of Step`); make one with
   `Step("Plan")`. Lists are `["a", "b"]`. Text over several lines is `LINES("first", "    second")`. Anything inside
   `( )` or `[ ]` may continue on the next lines.
+- **Money:** use `Money` fields and `MONEY("12.50")` / `CENTS(1250)`, never plain numbers, for amounts. Write
+  every rounding with its way in words: `ROUND(fee, 2, "halves to even")`. A fraction of a cent can't be saved or
+  shown, so round after multiplying by a rate and after dividing.
+- **Text:** `FIND`, `SEARCH`, `CONTAINS`, `STARTS_WITH`, `ENDS_WITH`, `SUBSTITUTE`, `SPLIT`, `JOIN`, and
+  `PARTS(line, "{day:digits}/{month:digits} {merchant} {amount:money}")` (missing if the line doesn't fit).
 - **Words:** every sentence a person reads lives in a `words` sheet. Pages use `words.<name>` (`#WORDS!`).
 - **Pages:** `show` loads one thing and handles all four states: `while loading:`, `if empty:`, `if it fails:`,
   `when ready:`. Parts indented under a part are handed to it as a list. Buttons use `does`, and a page never
