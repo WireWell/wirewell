@@ -34,7 +34,8 @@ A `.ww` file is **readable** when its first line (after any `--` notes) starts w
 | `["Plan", "Build"]` | A list of values. Inside the brackets it may run over several lines, and may end with a comma | the same |
 | `("first part " & "second part")` | Any value inside `( )` or `[ ]` may continue on the next lines | the same |
 | `LINES("first line", "    second line")` | Text over several lines, one value per line (keeps leading spaces) | `LINES(...)` |
-| `SUM`, `IF`, `ROUND`, `COUNT`, ... | Spreadsheet functions, in capitals | calls by the same name |
+| `SUM`, `IF`, `ROUND`, `COUNT`, ... | Spreadsheet functions, in capitals. The full list is under "Functions" below | calls by the same name |
+| `MONEY("1,234.56")` | An exact amount of money (see "Money" below) | `MONEY(...)` |
 
 ## A sheet
 
@@ -108,6 +109,57 @@ action send_one(photo: Photo)
 | `ask a person to confirm plan` | A person approves this exact plan before money or messages go out | `approve(plan)` |
 | `tell the owner words.payment_failed` | Let the owner know | `tell_owner(...)` |
 
+## Money: exact to the cent
+
+```
+formula fee_for(amount: Money, basis_points: Number) as Money
+    = ROUND(amount * basis_points / 10000, 2, "halves toward positive")
+```
+
+- **Making it:** `MONEY("1,234.56")`, `MONEY("$12")`, `MONEY("(250.00)")` and `MONEY("250.00-")` (both -250), `MONEY(12.50)`, or `CENTS(123456)`. A number counts as the digits it's written with, so `MONEY(12.50)` is exactly 12.50. A number that isn't a whole number of cents (`MONEY(0.1 + 0.2)` is really 0.30000000000000004) is refused, not rounded quietly.
+- **Working with it:** money adds to money and multiplies by numbers and rates without losing anything, because there's no float inside. Adding money to a plain number (`fee + 5`) is an error: write `fee + MONEY(5)`. Money divided by money is a plain number.
+- **Fractions of a cent:** working figures may run past the cent (`1234.56 x 2.75%` is 33.9504). Before money is **saved, shown, sent, approved or turned into cents**, it has to be a whole number of cents, so the rounding is always written down. Dividing (`MONEY(100) / 3`) is the one step that can't be exact, so round after dividing.
+- **Reading it back:** `fee.cents` is 3395. As text, money reads `1,234.56` or `-1,234.56`.
+- **In tables:** a `Money` (or `Currency`) field keeps whole cents, saved as text so no float ever touches it.
+
+### Rounding, named by what happens to a half
+
+`ROUND(x, 2)` rounds halves away from zero, as spreadsheets do. To round another way, say it in words:
+
+| Words | 2.5 | -2.5 | Note |
+|---|---|---|---|
+| `"halves away from zero"` | 3 | -3 | The default, as spreadsheets do |
+| `"halves toward positive"` | 3 | -2 | As JavaScript's `Math.round` does on exact amounts |
+| `"halves to even"` | 2 | -2 | Banker's rounding (3.5 goes to 4) |
+| `"halves toward zero"` | 2 | -2 | |
+| `"halves toward negative"` | 2 | -3 | |
+| `"away from zero"`, `"toward zero"`, `"toward positive"`, `"toward negative"` | | | Not just halves: 2.1 goes to 3, 2, 3 and 2 |
+
+`"halves up"` and `"half up"` are refused, because they mean different things below zero. JavaScript's `Math.round(x * 100) / 100` on floats can be a cent off (1.005 becomes 1.00), so a parity check against an older calculator should compare whole cents.
+
+## Functions
+
+| Kind | Functions |
+|---|---|
+| Numbers | `SUM`, `COUNT`, `AVERAGE`, `MIN`, `MAX`, `ROUND`, `ROUNDUP`, `ROUNDDOWN`, `ABS` |
+| Conditions | `IF`, `AND`, `OR`, `NOT` |
+| Money | `MONEY`, `CENTS` |
+| Text | `LEN`, `UPPER`, `LOWER`, `PROPER`, `TRIM`, `LEFT`, `RIGHT`, `MID`, `CONCAT`, `LINES` |
+| Finding text | `FIND(part, text)` and `SEARCH(part, text)` give where it starts, counting from 1, or 0 if it isn't there (`FIND` minds capitals, `SEARCH` doesn't). `CONTAINS(text, part)`, `STARTS_WITH(text, part)`, `ENDS_WITH(text, part)` are Yes or No, whatever the capitals |
+| Changing text | `SUBSTITUTE(text, old, new)` (add a number to replace only that time), `SPLIT(text, ", ")` into a list (no separator splits at spaces), `JOIN(list, ", ")` back into text |
+| Picking parts out | `PARTS(line, "{month:digits}/{day:digits} {merchant} {amount:money}")` (below) |
+
+### PARTS: named pieces of one line
+
+```
+let charge = PARTS(line, "{month:digits}/{day:digits} {merchant} {amount:money}")
+if charge is missing
+    skip
+add to Charges (merchant: charge.merchant, amount: charge.amount)
+```
+
+The whole line has to fit the template, start to end, or the answer is `missing`. Capitals don't matter, and a space in the template matches any run of spaces. A part is any text unless it says what it is: `word` (no spaces), `digits` (kept as text, so `0042` stays), `number`, or `money` (accounting text such as `1,234.56` or `(25.00)`, given back as exact money). Write `{{` and `}}` for a brace. There's no pattern language to learn.
+
 ## table: typed fields, like a desktop database
 
 ```
@@ -118,7 +170,7 @@ table Photos
     note: Text, keep unless blank
 ```
 
-Each field has a type, then optionally a sync rule after a comma, then optionally a default after `=`. A table becomes a class offering `get`, `where` (they read device storage) and `add`, `update` (they read and save). Put tables in an adapter layer (`tables/` or `connectors/`), because they're storage. Then saving from an action needs `only once per`, like any outside write.
+Field types: `Text`, `Number`, `Money` (or `Currency`), `Yes/No`, `Date`, `Date and Time`, `AutoNumber`, or another table's name. Each field has a type, then optionally a sync rule after a comma, then optionally a default after `=`. A table becomes a class offering `get`, `where` (they read device storage) and `add`, `update` (they read and save). Put tables in an adapter layer (`tables/` or `connectors/`), because they're storage. Then saving from an action needs `only once per`, like any outside write.
 
 ## words: every sentence a person reads
 
@@ -226,4 +278,5 @@ A connector function can carry its own time limit with `@time_limit(seconds=30)`
 - **Units:** the checker doesn't catch adding inches to pounds yet. The runtime refuses it when it runs.
 - **Line numbers on continued lines:** a problem inside a value that spans several lines (inside brackets) is reported at the line where the value starts.
 - **Ask, don't guess:** `ww run` refuses while an `ask the owner` question is open; publishing doesn't exist yet.
-- **Running it:** see `docs/RUNTIME.md` for `ww test`, `ww run`, `ww show` and `ww serve`, and what isn't built yet.
+- **Money in the readable syntax:** there's no `$12.50` shorthand yet. Write `MONEY("12.50")`.
+- **Running it:** see `docs/RUNTIME.md` for `ww test`, `ww run`, `ww show`, `ww serve` and calling a project from Python, and what isn't built yet.

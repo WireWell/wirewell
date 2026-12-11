@@ -45,6 +45,24 @@ It exits with 0 when ready and 1 when not. Paste it into a pull request so the c
 
 Phones open the screens in their browser. Adding one to the home screen gives it an icon and a full-screen window. These screens need the computer running `ww serve` to be on: there's no app-store app yet.
 
+## Calling a project from Python
+
+An existing Python program can move to WireWell one piece at a time: put the rules in a project, and call them.
+
+```python
+import wirewell
+
+with wirewell.load("path/to/fees") as fees:
+    fee = fees.fee_for(wirewell.CENTS(123456), 275)   # or wirewell.Money("1234.56")
+    print(fee.cents)                                  # 3395
+```
+
+- `load` inspects the project first. One with findings, or with `ask the owner` questions still open, raises `wirewell.NotReady`, exactly as `ww run` refuses.
+- Formulas and actions are attributes. Each call runs in the same runtime as `ww run`, so the guardrails hold: breakers, `only once`, time limits, and the rule that tables and connectors are real here (calls are live, not checks).
+- There's no person to ask from Python, so an action that reaches `ask a person to confirm` is refused (`NotApproved`).
+- Guardrail refusals derive from `BaseException`, so `except Exception` won't swallow them by accident.
+- The project's sheet folders load as Python modules while it's open. If your program already has a module with the same name as one of the project's folders (say, `rules`), loading refuses and says which; rename the folder.
+
 ## What each line does when it runs
 
 | Line | At run time |
@@ -62,7 +80,8 @@ Phones open the screens in their browser. Adding one to the home screen gives it
 | `COUNT(Photos)`, `for each p in Photos` | A whole table counts and loops as all its records. |
 | `18.5 inches` | A number with its unit. Inches add to feet (converted); `cubic feet × pounds per cubic foot` gives pounds; inches plus pounds is an error. |
 | `"Total: " & n` | Text as a spreadsheet shows it: `2` not `2.0`, `Yes` not `True`. Joining a missing value is an error, so check `is missing` first. |
-| `ROUND`, `SUM`, `IF`, ... | Spreadsheet functions. `ROUND` rounds halves away from zero, as spreadsheets do. |
+| `ROUND`, `SUM`, `IF`, ... | Spreadsheet functions. `ROUND` rounds halves away from zero, as spreadsheets do, unless it says another way in words (`docs/GRAMMAR.md`, Money). |
+| `MONEY("12.50")`, `fee.cents` | Exact money: no float inside. A fraction of a cent can't be saved, shown, sent, approved or turned into cents until it's rounded. |
 
 ## Guardrails that hold while running
 
